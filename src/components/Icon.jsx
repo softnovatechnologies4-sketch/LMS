@@ -278,6 +278,12 @@ const paths = {
       <circle cx="12" cy="12" r="3.2" fill="currentColor" />
     </g>
   ),
+  globe: (
+    <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <circle cx="12" cy="12" r="9.5" />
+      <path d="M2.5 12h19M12 2.5c2.6 2.6 3.9 5.8 3.9 9.5s-1.3 6.9-3.9 9.5c-2.6-2.6-3.9-5.8-3.9-9.5s1.3-6.9 3.9-9.5z" />
+    </g>
+  ),
   courseTile: (
     <>
       <rect x="1" y="1" width="22" height="22" rx="5" fill="url(#gv)" />

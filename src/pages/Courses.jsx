@@ -4,10 +4,12 @@ import CourseCard from '../components/CourseCard.jsx';
 import Icon from '../components/Icon.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import { levels } from '../data/courses.js';
+import { useLang } from '../i18n/LangContext.jsx';
 
 // Courses page: a photo hero with search, then the filterable catalogue.
 export default function Courses() {
   const { courses } = useApp();
+  const { t, lang } = useLang();
   const { state } = useLocation();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
@@ -26,7 +28,7 @@ export default function Courses() {
     (c) =>
       (!category || c.category === category) &&
       (!level || c.level === level) &&
-      `${c.title} ${c.description} ${c.category}`.toLowerCase().includes(query.trim().toLowerCase()),
+      `${c.title} ${c.description} ${c.category} ${t(c.title)} ${t(c.description)} ${t(c.category)}`.toLowerCase().includes(query.trim().toLowerCase()),
   );
   const showList = () => list.current.scrollIntoView({ behavior: 'smooth' });
   const clear = () => { setQuery(''); setCategory(''); setLevel(''); };
@@ -37,13 +39,13 @@ export default function Courses() {
         <img className="c-hero__bg" src="/img/photo-team-desk.webp" alt="" />
         <div className="s-wrap">
           <div className="c-hero__text">
-            <span className="s-eyebrow s-eyebrow--dark">Course catalogue</span>
-            <h1>Find your next <em>course</em></h1>
-            <p>Search by topic or skill, then filter by level to find the right fit.</p>
+            <span className="s-eyebrow s-eyebrow--dark">{t('Course catalogue')}</span>
+            <h1>{lang === 'si' ? <>ඔබේ ඊළඟ <em>පාඨමාලාව</em> සොයාගන්න</> : <>Find your next <em>course</em></>}</h1>
+            <p>{t('Search by topic or skill, then filter by level to find the right fit.')}</p>
             <form className="c-search" onSubmit={(e) => { e.preventDefault(); showList(); }}>
               <Icon name="search" />
-              <input ref={searchInput} type="search" placeholder="What do you want to learn?" aria-label="Search courses" value={query} onChange={(e) => setQuery(e.target.value)} />
-              <button className="s-btn s-btn--primary">Search</button>
+              <input ref={searchInput} type="search" placeholder={t('What do you want to learn?')} aria-label={t('Search courses')} value={query} onChange={(e) => setQuery(e.target.value)} />
+              <button className="s-btn s-btn--primary">{t('Search')}</button>
             </form>
           </div>
         </div>
@@ -53,21 +55,23 @@ export default function Courses() {
         <div className="s-wrap">
           <div className="c-toolbar">
             <p className="s-count" role="status">
-              Showing <b>{results.length}</b> of {courses.length} courses
-              {(query || category || level) && <button className="s-link" onClick={clear}>Clear filters</button>}
+              {lang === 'si'
+                ? <>පෙන්වන පාඨමාලා: <b>{results.length}</b> / {courses.length}</>
+                : <>Showing <b>{results.length}</b> of {courses.length} courses</>}
+              {(query || category || level) && <button className="s-link" onClick={clear}>{t('Clear filters')}</button>}
             </p>
             <div className="c-filters">
               <label className="s-field c-level">
-                <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
-                  <option value="">All categories</option>
-                  {categories.map((c) => <option key={c}>{c}</option>)}
+                <select aria-label={t('Category')} value={category} onChange={(e) => setCategory(e.target.value)}>
+                  <option value="">{t('All categories')}</option>
+                  {categories.map((c) => <option key={c} value={c}>{t(c)}</option>)}
                 </select>
                 <Icon name="chevron" className="s-field__chev" />
               </label>
               <label className="s-field c-level">
-                <select aria-label="Level" value={level} onChange={(e) => setLevel(e.target.value)}>
-                  <option value="">All levels</option>
-                  {levels.map((l) => <option key={l}>{l}</option>)}
+                <select aria-label={t('Level')} value={level} onChange={(e) => setLevel(e.target.value)}>
+                  <option value="">{t('All levels')}</option>
+                  {levels.map((l) => <option key={l} value={l}>{t(l)}</option>)}
                 </select>
                 <Icon name="chevron" className="s-field__chev" />
               </label>
@@ -76,16 +80,16 @@ export default function Courses() {
           <div className="s-grid">
             {results.map((c) => <CourseCard key={c.id} course={c} />)}
           </div>
-          {results.length === 0 && <p className="s-empty">No courses match. Try another word or category.</p>}
+          {results.length === 0 && <p className="s-empty">{t('No courses match. Try another word or category.')}</p>}
         </div>
       </section>
 
       <section className="s-wrap c-join s-reveal">
         <img src="/img/photo-books.webp" alt="" loading="lazy" />
         <div>
-          <h2>Not sure where to start?</h2>
-          <p>Create a free account and every course you open is saved to your dashboard.</p>
-          <Link className="s-btn s-btn--primary" to="/register">Sign up free <Icon name="arrow" /></Link>
+          <h2>{t('Not sure where to start?')}</h2>
+          <p>{t('Create a free account and every course you open is saved to your dashboard.')}</p>
+          <Link className="s-btn s-btn--primary" to="/register">{t('Sign up free')} <Icon name="arrow" /></Link>
         </div>
       </section>
     </main>

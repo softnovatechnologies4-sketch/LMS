@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Select } from '../../components/dashboardParts.jsx';
 import { chartData } from '../../data/dashboard.js';
+import { useLang } from '../../i18n/LangContext.jsx';
 
 const MAX = 4; // top of the y axis, in thousands
 
@@ -8,6 +9,7 @@ function Chart({ data }) {
   const svg = useRef(null);
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
   const [hovered, setHovered] = useState(null);
+  const { t } = useLang();
 
   useEffect(() => {
     const observer = new ResizeObserver(() => setSize({ width: svg.current.clientWidth, height: svg.current.clientHeight }));
@@ -41,7 +43,7 @@ function Chart({ data }) {
   const boxX = Math.min(width - boxW, Math.max(0, px - boxW / 2));
   const above = py - boxH - font * 0.6;
   const boxY = above > -font ? above : py + font;
-  const label = at % 2 ? `${labels[(at - 1) / 2]} – ${labels[(at + 1) / 2]}` : labels[at / 2];
+  const label = at % 2 ? `${t(labels[(at - 1) / 2])} – ${t(labels[(at + 1) / 2])}` : t(labels[at / 2]);
 
   const onMove = (event) => {
     const mouse = event.clientX - svg.current.getBoundingClientRect().left;
@@ -50,7 +52,7 @@ function Chart({ data }) {
   };
 
   return (
-    <svg id="chart" ref={svg} role="img" aria-label="Views over time" onPointerMove={onMove} onPointerLeave={() => setHovered(null)}>
+    <svg id="chart" ref={svg} role="img" aria-label={t('Views over time')} onPointerMove={onMove} onPointerLeave={() => setHovered(null)}>
       {width > 0 && (
         <>
           <defs>
@@ -64,7 +66,7 @@ function Chart({ data }) {
               </g>
             ))}
             {labels.map((text, i) => (
-              <text key={text} x={x(i * 2)} y={height - font * 0.3} textAnchor={i * 2 === last ? 'end' : 'middle'}>{text}</text>
+              <text key={text} x={x(i * 2)} y={height - font * 0.3} textAnchor={i * 2 === last ? 'end' : 'middle'}>{t(text)}</text>
             ))}
           </g>
           <path d={`${line}L${x(last)} ${bottom}L${x(0)} ${bottom}z`} fill="url(#ga)" />
@@ -84,11 +86,12 @@ function Chart({ data }) {
 
 export default function AnalyticsChart() {
   const [period, setPeriod] = useState('week');
+  const { t } = useLang();
   return (
     <section className="card">
       <header>
-        <h2>Analytics Overview</h2>
-        <Select label="Chart period" value={period} onChange={setPeriod} options={Object.entries(chartData).map(([key, d]) => [key, d.name])} />
+        <h2>{t('Analytics Overview')}</h2>
+        <Select label={t('Chart period')} value={period} onChange={setPeriod} options={Object.entries(chartData).map(([key, d]) => [key, t(d.name)])} />
       </header>
       <Chart key={period} data={chartData[period]} />
     </section>

@@ -1,10 +1,12 @@
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
+import { useLang } from '../i18n/LangContext.jsx';
 import { levels } from '../data/courses.js';
 
 export function LoginModal() {
   const navigate = useNavigate();
   const { closeModal } = useApp();
+  const { t } = useLang();
   const open = (path) => {
     closeModal();
     navigate(path);
@@ -12,11 +14,11 @@ export function LoginModal() {
   // Replace these two buttons with your real sign-in form.
   return (
     <>
-      <h2>Welcome to Everything Practically</h2>
-      <p>Accounts aren't connected in this preview, so pick a dashboard to open.</p>
-      <button className="btn" onClick={() => open('/dashboard')}>Continue as Student</button>
-      <button className="btn alt" onClick={() => open('/admin')}>Continue as Admin</button>
-      <p className="m-alt">New student? <button className="s-link" onClick={() => open('/register')}>Create an account</button></p>
+      <h2>{t('Welcome to Everything Practically')}</h2>
+      <p>{t("Accounts aren't connected in this preview, so pick a dashboard to open.")}</p>
+      <button className="btn" onClick={() => open('/dashboard')}>{t('Continue as Student')}</button>
+      <button className="btn alt" onClick={() => open('/admin')}>{t('Continue as Admin')}</button>
+      <p className="m-alt">{t('New student?')} <button className="s-link" onClick={() => open('/register')}>{t('Create an account')}</button></p>
     </>
   );
 }
@@ -24,6 +26,7 @@ export function LoginModal() {
 export function CourseModal({ course }) {
   const navigate = useNavigate();
   const { closeModal, enroll } = useApp();
+  const { t } = useLang();
   const onEnroll = () => {
     closeModal();
     enroll(course);
@@ -32,15 +35,15 @@ export function CourseModal({ course }) {
   return (
     <>
       <div className="im" style={{ backgroundImage: `url(/img/${course.image})` }} />
-      <h2>{course.title}</h2>
-      <p>{course.description}</p>
+      <h2>{t(course.title)}</h2>
+      <p>{t(course.description)}</p>
       <div className="tags">
-        <span>{course.category}</span>
-        <span>{course.level}</span>
+        <span>{t(course.category)}</span>
+        <span>{t(course.level)}</span>
         {course.rating && <span>★ {course.rating}</span>}
-        {course.rating && <span>{course.students} students</span>}
+        {course.rating && <span>{t('{n} students', { n: course.students })}</span>}
       </div>
-      <button className="btn" onClick={onEnroll}>Enroll Now</button>
+      <button className="btn" onClick={onEnroll}>{t('Enroll Now')}</button>
     </>
   );
 }
@@ -53,13 +56,14 @@ const faqs = [
 ];
 
 export function FaqModal() {
+  const { t } = useLang();
   return (
     <>
-      <h2 style={{ marginBottom: 12 }}>Frequently Asked Questions</h2>
+      <h2 style={{ marginBottom: 12 }}>{t('Frequently Asked Questions')}</h2>
       {faqs.map(([question, answer]) => (
         <details key={question}>
-          <summary>{question}</summary>
-          <p>{answer}</p>
+          <summary>{t(question)}</summary>
+          <p>{t(answer)}</p>
         </details>
       ))}
     </>
@@ -73,6 +77,7 @@ const readForm = (event) => {
 
 export function AddCourseModal() {
   const { courses, addCourse, closeModal } = useApp();
+  const { t } = useLang();
   const categories = [...new Set(courses.map((c) => c.category))];
   const onSubmit = (event) => {
     addCourse(readForm(event));
@@ -80,13 +85,16 @@ export function AddCourseModal() {
   };
   return (
     <>
-      <h2>Add Course</h2>
+      <h2>{t('Add Course')}</h2>
       <form onSubmit={onSubmit}>
-        <label>Course title<input name="title" required /></label>
-        <label>Short description<input name="description" required /></label>
-        <label>Category<select name="category">{categories.map((c) => <option key={c}>{c}</option>)}</select></label>
-        <label>Level<select name="level">{levels.map((l) => <option key={l}>{l}</option>)}</select></label>
-        <button className="btn">Create Course</button>
+        <label>{t('Course title')}<input name="title" required /></label>
+        <label>{t('Short description')}<input name="description" required /></label>
+        {/* Optional: shown instead of the title and description when the site is in Sinhala */}
+        <label>{t('Sinhala title (optional)')}<input name="titleSi" lang="si" placeholder="උදා: ඡායාරූප සංස්කරණය" /></label>
+        <label>{t('Sinhala description (optional)')}<input name="descriptionSi" lang="si" /></label>
+        <label>{t('Category')}<select name="category">{categories.map((c) => <option key={c} value={c}>{t(c)}</option>)}</select></label>
+        <label>{t('Level')}<select name="level">{levels.map((l) => <option key={l} value={l}>{t(l)}</option>)}</select></label>
+        <button className="btn">{t('Create Course')}</button>
       </form>
     </>
   );
@@ -94,17 +102,18 @@ export function AddCourseModal() {
 
 export function AddStudentModal() {
   const { courses, addStudent, closeModal } = useApp();
+  const { t } = useLang();
   const onSubmit = (event) => {
     addStudent(readForm(event));
     closeModal();
   };
   return (
     <>
-      <h2>Add Student</h2>
+      <h2>{t('Add Student')}</h2>
       <form onSubmit={onSubmit}>
-        <label>Full name<input name="name" required /></label>
-        <label>Course<select name="course">{courses.map((c) => <option key={c.id}>{c.title}</option>)}</select></label>
-        <button className="btn">Add Student</button>
+        <label>{t('Full name')}<input name="name" required /></label>
+        <label>{t('Course')}<select name="course">{courses.map((c) => <option key={c.id} value={c.title}>{t(c.title)}</option>)}</select></label>
+        <button className="btn">{t('Add Student')}</button>
       </form>
     </>
   );

@@ -4,20 +4,22 @@ import { Avatar, Select } from '../../components/dashboardParts.jsx';
 import Icon from '../../components/Icon.jsx';
 import { AddCourseModal } from '../../components/modals.jsx';
 import { useApp } from '../../context/AppContext.jsx';
+import { useLang } from '../../i18n/LangContext.jsx';
 import AnalyticsChart from './AnalyticsChart.jsx';
 import StatCards from './StatCards.jsx';
 
-const ranges = [7, 30, 90].map((n) => [n, `Last ${n} Days`]);
-
 export default function AdminHome() {
   const { enrollments, openModal } = useApp();
+  const { t, lang } = useLang();
+  const si = lang === 'si';
   const [days, setDays] = useState(30);
+  const ranges = [7, 30, 90].map((n) => [n, t('Last {n} Days', { n })]);
 
   return (
     <>
       <div className="ah">
-        <div><span className="ah__hi">Welcome back, Admin 👋</span><h1>Admin Dashboard</h1><p>Manage your platform with ease</p></div>
-        <Select label="Date range" value={days} onChange={setDays} options={ranges} />
+        <div><span className="ah__hi">{t('Welcome back, Admin 👋')}</span><h1>{t('Admin Dashboard')}</h1><p>{t('Manage your platform with ease')}</p></div>
+        <Select label={t('Date range')} value={days} onChange={setDays} options={ranges} />
       </div>
       <div className="ag">
         <div>
@@ -26,12 +28,12 @@ export default function AdminHome() {
             <AnalyticsChart />
 
             <section className="card">
-              <header><h2>Recent Enrollments</h2><Link className="lk" to="/admin/students">View All <Icon name="arrow" /></Link></header>
+              <header><h2>{t('Recent Enrollments')}</h2><Link className="lk" to="/admin/students">{t('View All')} <Icon name="arrow" /></Link></header>
               {enrollments.slice(0, 5).map((e) => (
                 <div className="er" key={e.id}>
                   <Avatar name={e.name} photo={e.photo} />
-                  <span><b>{e.name}</b>Enrolled in {e.course}</span>
-                  <time>{e.time}</time>
+                  <span><b>{e.name}</b>{t('Enrolled in {course}', { course: t(e.course) })}</span>
+                  <time>{t(e.time)}</time>
                 </div>
               ))}
             </section>
@@ -39,9 +41,9 @@ export default function AdminHome() {
         </div>
 
         <section className="promo">
-          <h2>Build a Better<br />Learning Community</h2>
-          <p>Empower more students<br />with quality education.</p>
-          <button className="btn" onClick={() => openModal(<AddCourseModal />)}>Create Course <Icon name="arrow" /></button>
+          <h2>{si ? <>වඩා හොඳ<br />ඉගෙනුම් ප්‍රජාවක් ගොඩනගමු</> : <>Build a Better<br />Learning Community</>}</h2>
+          <p>{si ? <>ගුණාත්මක අධ්‍යාපනයෙන්<br />තවත් සිසුන් සවිබල ගන්වන්න.</> : <>Empower more students<br />with quality education.</>}</p>
+          <button className="btn" onClick={() => openModal(<AddCourseModal />)}>{t('Create Course')} <Icon name="arrow" /></button>
         </section>
       </div>
     </>

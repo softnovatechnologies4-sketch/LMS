@@ -3,6 +3,7 @@ import DashboardLayout from '../../components/DashboardLayout.jsx';
 import { Avatar } from '../../components/dashboardParts.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useApp } from '../../context/AppContext.jsx';
+import { useLang } from '../../i18n/LangContext.jsx';
 
 const nav = [
   { to: '/dashboard', icon: 'home', label: 'Dashboard' },
@@ -30,20 +31,22 @@ const background = (
 
 function Profile() {
   const { student } = useApp();
+  const { t } = useLang();
   return (
     <Link className="who" to="/dashboard/profile">
       <Avatar name={student.name} photo={student.photo} />
-      <span>{student.name}<small>Student <Icon name="chevron" /></small></span>
+      <span>{student.name}<small>{t('Student')} <Icon name="chevron" /></small></span>
     </Link>
   );
 }
 
 export default function StudentLayout() {
+  const { t } = useLang();
   return (
     <DashboardLayout
       id="stu"
       nav={nav}
-      card={<div className="scard sr1"><b>Keep Learning!</b>You're doing great!</div>}
+      card={<div className="scard sr1"><b>{t('Keep Learning!')}</b>{t("You're doing great!")}</div>}
       background={background}
       placeholder="Search for courses..."
       alertsPath="/dashboard/notifications"
@@ -51,6 +54,7 @@ export default function StudentLayout() {
       profile={<Profile />}
       searchPaths={['/dashboard', '/dashboard/courses']}
       searchHome="/dashboard/courses"
+      langSwitch
     />
   );
 }

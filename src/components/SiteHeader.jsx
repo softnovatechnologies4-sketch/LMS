@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
+import { useLang } from '../i18n/LangContext.jsx';
+import LangToggle from './LangToggle.jsx';
 import Brand from './Brand.jsx';
 import Icon from './Icon.jsx';
 import { LoginModal } from './modals.jsx';
@@ -12,6 +14,7 @@ export default function SiteHeader() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { openModal } = useApp();
+  const { t } = useLang();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -31,21 +34,22 @@ export default function SiteHeader() {
         <Brand />
         <nav className="s-nav" aria-label="Main">
           {links.map(([to, label]) => (
-            <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'is-active' : '')}>{label}</NavLink>
+            <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'is-active' : '')}>{t(label)}</NavLink>
           ))}
           {/* Phones: Login and Sign up live inside the menu */}
           <div className="s-nav__auth">
-            <button className="s-btn s-login" onClick={login}>Login</button>
-            <Link className="s-btn s-btn--primary" to="/register">Sign up</Link>
+            <button className="s-btn s-login" onClick={login}>{t('Login')}</button>
+            <Link className="s-btn s-btn--primary" to="/register">{t('Sign up')}</Link>
           </div>
         </nav>
         <div className="s-header__actions">
-          <button className="s-icon-btn" aria-label="Search courses" onClick={() => navigate('/courses', { state: { focusSearch: Date.now() } })}>
+          <button className="s-icon-btn" aria-label={t('Search courses')} onClick={() => navigate('/courses', { state: { focusSearch: Date.now() } })}>
             <Icon name="search" />
           </button>
-          <button className="s-btn s-btn--sm s-login s-bar-auth" onClick={login}>Login</button>
-          <Link className="s-btn s-btn--primary s-btn--sm s-bar-auth" to="/register">Sign up</Link>
-          <button className="s-icon-btn s-menu-btn" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <LangToggle />
+          <button className="s-btn s-btn--sm s-login s-bar-auth" onClick={login}>{t('Login')}</button>
+          <Link className="s-btn s-btn--primary s-btn--sm s-bar-auth" to="/register">{t('Sign up')}</Link>
+          <button className="s-icon-btn s-menu-btn" aria-label={t(open ? 'Close menu' : 'Open menu')} aria-expanded={open} onClick={() => setOpen(!open)}>
             <Icon name="menu" />
           </button>
         </div>

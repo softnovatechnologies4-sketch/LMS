@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { AppProvider } from './context/AppContext.jsx';
+import { LangProvider } from './i18n/LangContext.jsx';
 
 // Order matters: responsive.css overrides the dashboard styles; site.css styles the public pages.
 import './styles/base.css';
@@ -15,9 +16,11 @@ import './styles/pages.css';
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <HashRouter>
-      <AppProvider>
-        <App />
-      </AppProvider>
+      <LangProvider>
+        <AppProvider>
+          <App />
+        </AppProvider>
+      </LangProvider>
     </HashRouter>
   </StrictMode>,
 );

@@ -1140,3 +1140,118 @@
     font-size: 14px;
   }
 }
+
+/* ---------- English / Sinhala switch ---------- */
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 99px;
+  border: 1px solid #bfe5cb;
+  background: var(--s-soft, #eefaf1);
+  color: #0f6b2c;
+  font: 600 14px/1 Inter, 'Noto Sans Sinhala', 'Nirmala UI', sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.lang-btn .i {
+  font-size: 17px;
+  flex: none;
+}
+.lang-btn:hover {
+  background: #dff4e6;
+  border-color: #1db44a;
+}
+@media (max-width: 860px) {
+  .s-header .lang-btn {
+    height: 40px;
+    padding: 0 11px;
+    font-size: 13.5px;
+  }
+}
+@media (max-width: 400px) {
+  .s-header .lang-btn {
+    gap: 5px;
+    padding: 0 9px;
+  }
+}
+/* Student dashboard top bar */
+.lang-btn--db {
+  margin-left: auto;
+  margin-right: calc(12 * var(--v));
+  height: calc(36 * var(--v));
+  padding: 0 calc(14 * var(--v));
+  font-size: calc(13.5 * var(--v));
+}
+.lang-btn--db .i {
+  font-size: calc(17 * var(--v));
+}
+/* Short label (EN / සිං) where the bar is tight */
+.lang-btn__short {
+  display: none;
+}
+@media (max-width: 600px) {
+  .lang-btn--db {
+    flex: none;
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .lang-btn--db .lang-btn__full {
+    display: none;
+  }
+  .lang-btn--db .lang-btn__short {
+    display: inline;
+  }
+}
+.lang-btn--db + .bell {
+  margin-left: 0;
+}
+@media (max-width: 1199px) {
+  .lang-btn--db {
+    height: 38px;
+    padding: 0 12px;
+    font-size: 13.5px;
+    margin-right: 8px;
+    background: #fff;
+    border-color: #cfeeda;
+  }
+}
+
+/* ---------- Sinhala text ---------- */
+/* Sinhala letters join and stack, so no tight letter spacing and a little more line height. */
+body *:lang(si) {
+  letter-spacing: normal !important;
+}
+h1:lang(si),
+h2:lang(si),
+h3:lang(si),
+.s-h1:lang(si) {
+  line-height: 1.35;
+}
+
+/* Longer Sinhala words: let dashboard cards shrink to their column instead of
+   growing to fit the text, and let the promo button wrap if it must. */
+.rw > *,
+.ag > * {
+  min-width: 0;
+}
+.er > span {
+  flex: 1;
+  min-width: 0;
+}
+.er time {
+  flex: none;
+  padding-left: 6px;
+}
+.promo .btn {
+  max-width: 100%;
+  height: auto;
+  min-height: calc(40 * var(--v));
+  padding-block: calc(6 * var(--v));
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}

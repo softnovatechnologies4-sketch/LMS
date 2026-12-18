@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLang } from '../i18n/LangContext.jsx';
 
 const DELAY = 6000; // ms each slide stays on screen
 
@@ -6,6 +7,7 @@ const DELAY = 6000; // ms each slide stays on screen
 // slides: [{ image, eyebrow, title, text, actions }] — image is a file in public/img
 export default function HeroSlider({ slides }) {
   const [index, setIndex] = useState(0);
+  const { t } = useLang();
   const touch = useRef(null);
   const total = slides.length;
   const go = (step) => setIndex((i) => (i + step + total) % total);
@@ -28,7 +30,7 @@ export default function HeroSlider({ slides }) {
     <section
       className="s-slider"
       aria-roledescription="carousel"
-      aria-label="Highlights"
+      aria-label={t('Highlights')}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
     >

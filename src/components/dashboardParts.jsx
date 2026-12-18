@@ -1,3 +1,4 @@
+import { useLang } from '../i18n/LangContext.jsx';
 import Icon from './Icon.jsx';
 
 // True when any of the texts contains the search query.
@@ -13,10 +14,11 @@ export function Avatar({ name, photo }) {
 
 // A white card with a heading, used by every inner dashboard page.
 export function Panel({ title, action, empty, children }) {
+  const { t } = useLang();
   return (
     <section className="sub card">
       <header><h2>{title}</h2>{action}</header>
-      {empty ? <p>Nothing matches your search.</p> : children}
+      {empty ? <p>{t('Nothing matches your search.')}</p> : children}
     </section>
   );
 }
