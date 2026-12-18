@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { ProgressBar } from '../../components/dashboardParts.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useApp } from '../../context/AppContext.jsx';
@@ -18,6 +19,10 @@ function MyCourseCard({ course }) {
 }
 
 export default function MyCourseGrid({ courses }) {
+  const { myCourses } = useApp();
+  if (myCourses.length === 0) {
+    return <p className="mc-empty">You haven't enrolled in any courses yet. <Link to="/courses">Browse courses</Link></p>;
+  }
   if (courses.length === 0) return <p>No courses match your search.</p>;
   return <div className="mcs">{courses.map((c) => <MyCourseCard key={c.id} course={c} />)}</div>;
 }

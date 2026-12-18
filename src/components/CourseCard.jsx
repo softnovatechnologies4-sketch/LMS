@@ -4,19 +4,27 @@ import { CourseModal } from './modals.jsx';
 
 export default function CourseCard({ course }) {
   const { openModal } = useApp();
+  const open = () => openModal(<CourseModal course={course} />);
   return (
-    <article className="cc">
-      <div className="th" style={{ backgroundImage: `url(/img/${course.image})` }}>
-        <span style={{ background: `linear-gradient(90deg, ${course.badge})` }}>{course.category}</span>
+    <article className="s-course s-reveal">
+      <div className="s-course__media">
+        <img src={`/img/${course.image}`} alt="" loading="lazy" />
+        <span className="s-chip">{course.category}</span>
       </div>
-      <div className="bd">
+      <div className="s-course__body">
+        <span className="s-course__level">{course.level}</span>
         <h3>{course.title}</h3>
         <p>{course.description}</p>
-        <div className="rt">
-          {course.rating ? <><Icon name="star" /><b>{course.rating}</b>({course.students} students)</> : 'New course'}
+        <div className="s-course__meta">
+          {course.rating ? (
+            <>
+              <span className="s-rating"><Icon name="star" />{course.rating}</span>
+              <span><Icon name="users" />{course.students} students</span>
+            </>
+          ) : <span>New course</span>}
         </div>
-        <button className="vw" aria-label={`View ${course.title}`} onClick={() => openModal(<CourseModal course={course} />)}>
-          View Course <Icon name="arrow" />
+        <button className="s-course__cta" aria-label={`View ${course.title}`} onClick={open}>
+          View course <Icon name="arrow" />
         </button>
       </div>
     </article>

@@ -16,6 +16,7 @@ export function LoginModal() {
       <p>Accounts aren't connected in this preview, so pick a dashboard to open.</p>
       <button className="btn" onClick={() => open('/dashboard')}>Continue as Student</button>
       <button className="btn alt" onClick={() => open('/admin')}>Continue as Admin</button>
+      <p className="m-alt">New student? <button className="s-link" onClick={() => open('/register')}>Create an account</button></p>
     </>
   );
 }

@@ -73,14 +73,14 @@
   }
   #stu .bell {
     background: #fff;
-    color: #4a4a98;
+    color: #356d46;
   }
   .mcs {
     grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   }
   .m .t {
     height: auto;
-    aspect-ratio: 221/80;
+    aspect-ratio: 221/106;
   }
   .ks {
     grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
@@ -91,14 +91,14 @@
   .wel {
     background-size: auto 100%;
     background-position: 100% 0;
-    background-color: #020c4c;
+    background-color: #06240f;
     background-repeat: no-repeat;
   }
   .promo {
     background:
-      linear-gradient(90deg, #020b4a calc(100% - 232px), #020b4a00 calc(100% - 130px)),
+      linear-gradient(90deg, #06240f calc(100% - 232px), #06240f00 calc(100% - 130px)),
       url(/img/promo.webp) 100% 100% / auto 100% no-repeat,
-      #020b4a;
+      #06240f;
     min-height: 330px;
   }
   .ci {
@@ -170,7 +170,7 @@
     right: 0;
     bottom: 175px;
     height: 42px;
-    background: linear-gradient(#020c4c, #020c4c00);
+    background: linear-gradient(#06240f, #06240f00);
   }
   .who span {
     display: none !important;
@@ -190,7 +190,7 @@
   }
   .hero {
     height: auto !important;
-    background: linear-gradient(90deg, #010b47, #010b47);
+    background: linear-gradient(90deg, #06220e, #06220e);
     overflow: hidden;
     margin-bottom: -1px;
   }
@@ -207,7 +207,7 @@
     mask: linear-gradient(#0000, #000 22%);
   }
   .hero {
-    background: linear-gradient(#010b47 calc(100% - 60 * var(--u)), var(--lav) 0);
+    background: linear-gradient(#06220e calc(100% - 60 * var(--u)), var(--lav) 0);
   }
   .hero::after {
     content: '';
@@ -345,7 +345,7 @@
     height: auto;
     margin-inline: 16px;
     padding: 24px 22px;
-    background-color: #020c4c;
+    background-color: #06240f;
     background-repeat: no-repeat;
   }
   .join {
@@ -379,10 +379,10 @@
     margin-top: 16px;
   }
   .ready {
-    background-image: linear-gradient(100deg, #6b4df0, #2a1aa8);
+    background-image: linear-gradient(100deg, #20c451, #147832);
   }
   .faq {
-    background-image: linear-gradient(120deg, #020c4c 60%, #3a28b8);
+    background-image: linear-gradient(120deg, #06240f 60%, #1d843c);
   }
   .filt {
     grid-template-columns: 1fr 1fr;

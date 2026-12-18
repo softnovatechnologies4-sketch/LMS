@@ -4,13 +4,13 @@ import { HashRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { AppProvider } from './context/AppContext.jsx';
 
-// Order matters: responsive.css overrides the others.
+// Order matters: responsive.css overrides the dashboard styles; site.css styles the public pages.
 import './styles/base.css';
-import './styles/about.css';
-import './styles/courses.css';
-import './styles/contact.css';
 import './styles/dashboard.css';
+import './styles/polish.css';
 import './styles/responsive.css';
+import './styles/site.css';
+import './styles/pages.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

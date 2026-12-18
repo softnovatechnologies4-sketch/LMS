@@ -5,6 +5,7 @@ import Home from './pages/Home.jsx';
 import About from './pages/About.jsx';
 import Courses from './pages/Courses.jsx';
 import Contact from './pages/Contact.jsx';
+import Register from './pages/Register.jsx';
 import StudentLayout from './pages/student/StudentLayout.jsx';
 import StudentHome from './pages/student/StudentHome.jsx';
 import * as Student from './pages/student/StudentViews.jsx';
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="about" element={<About />} />
         <Route path="courses" element={<Courses />} />
         <Route path="contact" element={<Contact />} />
+        <Route path="register" element={<Register />} />
       </Route>
 
       <Route path="dashboard" element={<StudentLayout />}>

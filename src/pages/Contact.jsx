@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react';
-import Hero from '../components/Hero.jsx';
 import Icon from '../components/Icon.jsx';
-import { FaqModal } from '../components/modals.jsx';
 import SocialLinks from '../components/SocialLinks.jsx';
+import { FaqModal } from '../components/modals.jsx';
 import { useApp } from '../context/AppContext.jsx';
 
 const empty = { name: '', email: '', subject: '', message: '' };
@@ -25,56 +24,53 @@ function ContactForm({ nameInput }) {
   };
 
   return (
-    <form id="cf" onSubmit={onSubmit}>
-      <h2>Send Us a Message</h2>
-      <p>Have a question or feedback? Fill out the form below.</p>
-      <label><Icon name="user" /><input ref={nameInput} {...field('name')} placeholder="Your Name" aria-label="Your Name" autoComplete="name" /></label>
-      <label><Icon name="mailOutline" /><input type="email" {...field('email')} placeholder="Your Email" aria-label="Your Email" autoComplete="email" /></label>
-      <label>
-        <Icon name="subject" />
-        <select {...field('subject')} aria-label="Subject">
-          <option value="">Select Subject</option>
+    <form className="s-form s-reveal" onSubmit={onSubmit}>
+      <h2>Send us a message</h2>
+      <p>Have a question or feedback? Fill out the form and we will get back to you.</p>
+      <div className="s-form__row">
+        <label className="s-input">
+          <span>Your name</span>
+          <input ref={nameInput} {...field('name')} placeholder="e.g. Kasun Perera" autoComplete="name" />
+        </label>
+        <label className="s-input">
+          <span>Email address</span>
+          <input type="email" {...field('email')} placeholder="you@example.com" autoComplete="email" />
+        </label>
+      </div>
+      <label className="s-input">
+        <span>Subject</span>
+        <select {...field('subject')}>
+          <option value="">Select a subject</option>
           <option>General question</option>
           <option>Course enquiry</option>
           <option>Technical support</option>
           <option>Feedback</option>
         </select>
-        <Icon name="chevron" className="ch" />
+        <Icon name="chevron" className="s-input__chev" />
       </label>
-      <label><Icon name="message" /><textarea {...field('message')} placeholder="Your Message..." aria-label="Your Message" /></label>
-      <button className="btn">Send Message <Icon name="arrow" /></button>
-      {reply && <div id="cfmsg" role="status">{reply}</div>}
+      <label className="s-input">
+        <span>Message</span>
+        <textarea {...field('message')} placeholder="How can we help?" rows="5" />
+      </label>
+      <button className="s-btn s-btn--primary s-btn--block">Send message <Icon name="arrow" /></button>
+      {reply && <div className="s-form__msg" role="status">{reply}</div>}
     </form>
-  );
-}
-
-function ContactDetails() {
-  return (
-    <section className="det">
-      <h2>Our Contact Details</h2>
-      <div className="r"><i><Icon name="pin" /></i><span>Colombo, Sri Lanka<br />123 Learning Street</span></div>
-      <a className="r" href="mailto:support@deliciouslyinteractive.com"><i><Icon name="mail" /></i><span>support@deliciouslyinteractive.com</span></a>
-      <a className="r big" href="tel:+94771234567"><i><Icon name="phone" /></i><span>+94 77 123 4567</span></a>
-      <h3>Follow Us</h3>
-      <SocialLinks />
-    </section>
   );
 }
 
 function MapBox() {
   const [zoom, setZoom] = useState(1);
   return (
-    <section className="mapb" aria-label="Map of Colombo">
-      <div className="z" style={{ transform: `scale(${zoom})` }} />
-      <div className="pin">
-        <svg viewBox="0 0 24 34" aria-hidden="true"><path d="M12 0a12 12 0 0 0-12 12c0 8 9 11 12 22C15 23 24 20 24 12A12 12 0 0 0 12 0z" fill="#ea2b1f" /><circle cx="12" cy="12" r="4.5" fill="#8e120c" /></svg>
-        Colombo
+    <section className="s-map s-reveal" aria-label="Map of Colombo">
+      <div className="s-map__img" style={{ transform: `scale(${zoom})` }} />
+      <div className="s-map__pin">
+        <svg viewBox="0 0 24 34" aria-hidden="true"><path d="M12 0a12 12 0 0 0-12 12c0 8 9 11 12 22C15 23 24 20 24 12A12 12 0 0 0 12 0z" fill="#1db44a" /><circle cx="12" cy="12" r="4.5" fill="#fff" /></svg>
       </div>
-      <div className="box">
-        Colombo, Sri Lanka
+      <div className="s-map__box">
+        <b>Colombo, Sri Lanka</b>
         <a href="https://www.google.com/maps/search/?api=1&query=Colombo%2C+Sri+Lanka" target="_blank" rel="noopener noreferrer">View larger map</a>
       </div>
-      <div className="zm">
+      <div className="s-map__zoom">
         <button aria-label="Zoom in" onClick={() => setZoom(Math.min(3, zoom + 0.5))}>+</button>
         <button aria-label="Zoom out" onClick={() => setZoom(Math.max(1, zoom - 0.5))}>−</button>
       </div>
@@ -82,30 +78,44 @@ function MapBox() {
   );
 }
 
+// Contact page: split layout, details on a photo panel next to the form.
 export default function Contact() {
   const { openModal } = useApp();
   const nameInput = useRef(null);
-  const goToForm = () => {
-    nameInput.current.form.scrollIntoView({ block: 'center' });
-    nameInput.current.focus({ preventScroll: true });
-  };
   return (
-    <main className="pg">
-      <Hero art="contact" pill="Get in Touch" title="Contact Us" button="Contact Us" onButton={goToForm}>
-        We'd love to hear from you! <br />Let's connect and grow together.
-      </Hero>
-      <div className="in">
-        <div className="two">
+    <main className="s-main">
+      <section className="k-hero">
+        <div className="s-wrap k-hero__grid">
+          <aside className="k-panel">
+            <img src="/img/photo-office.webp" alt="" />
+            <div className="k-panel__body">
+              <span className="s-eyebrow s-eyebrow--dark">Contact us</span>
+              <h1>Let's <em>talk</em></h1>
+              <p>Questions, ideas or feedback? We'd love to hear from you.</p>
+              <ul className="k-list">
+                <li><Icon name="pin" /><span><b>Visit us</b>123 Learning Street, Colombo, Sri Lanka</span></li>
+                <li><Icon name="mail" /><span><b>Email us</b><a href="mailto:support@deliciouslyinteractive.com">support@<wbr />deliciouslyinteractive.com</a></span></li>
+                <li><Icon name="phone" /><span><b>Call us</b><a href="tel:+94771234567">+94 77 123 4567</a></span></li>
+              </ul>
+              <SocialLinks />
+            </div>
+          </aside>
           <ContactForm nameInput={nameInput} />
-          <ContactDetails />
         </div>
+      </section>
+
+      <section className="s-wrap k-map">
         <MapBox />
-        <section className="ban faq">
-          <h2>Frequently Asked Questions</h2>
-          <p>Find answers to common questions.</p>
-          <button className="btn" onClick={() => openModal(<FaqModal />)}>View FAQ <Icon name="arrow" /></button>
-        </section>
-      </div>
+      </section>
+
+      <section className="s-wrap k-faq s-reveal">
+        <span className="s-feature__icon"><Icon name="chat" /></span>
+        <div>
+          <h2>Looking for a quick answer?</h2>
+          <p>Most questions about courses, accounts and certificates are answered in our FAQ.</p>
+        </div>
+        <button className="s-btn s-btn--dark" onClick={() => openModal(<FaqModal />)}>View FAQ <Icon name="arrow" /></button>
+      </section>
     </main>
   );
 }

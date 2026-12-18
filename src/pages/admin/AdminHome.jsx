@@ -41,7 +41,7 @@ export default function AdminHome() {
               <h2>Quick Actions</h2>
               <div className="qa">
                 <button onClick={() => openModal(<AddCourseModal />)}><Icon name="plus" />Add Course</button>
-                <button onClick={() => openModal(<AddStudentModal />)}><Icon name="users" style={{ color: '#0f55fe' }} />Add Student</button>
+                <button onClick={() => openModal(<AddStudentModal />)}><Icon name="users" style={{ color: '#16c2a5' }} />Add Student</button>
                 <button onClick={() => openModal(<UploadVideoModal />)}><Icon name="playCircle" />Upload Video</button>
                 <button onClick={() => navigate('/admin/analytics')}><Icon name="bars" />View Reports</button>
               </div>

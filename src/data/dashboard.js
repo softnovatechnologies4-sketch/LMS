@@ -48,3 +48,5 @@ export const chartData = {
   month: { name: 'This Month', labels: ['Wk 1', 'Wk 2', 'Wk 3', 'Wk 4'], values: [1.6, 2.1, 1.9, 2.6, 3, 2.8, 3.4], highlight: 4 },
   year: { name: 'This Year', labels: ['Jan', 'Mar', 'May', 'Jul', 'Sep', 'Nov'], values: [0.9, 1.2, 1.5, 1.4, 1.9, 2.3, 2.1, 2.7, 3, 2.9, 3.6], highlight: 8 },
 };
+
+export const student = { name: 'Nisal Amarasekara', email: 'nisal@example.com', photo: 'p-nisal.webp' };

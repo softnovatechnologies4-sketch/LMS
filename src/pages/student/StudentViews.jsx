@@ -1,5 +1,5 @@
 import { Link, useOutletContext } from 'react-router-dom';
-import { matches, Panel, Row } from '../../components/dashboardParts.jsx';
+import { Avatar, matches, Panel, Row } from '../../components/dashboardParts.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { notifications } from '../../data/dashboard.js';
 import MyCourseGrid from './MyCourseGrid.jsx';
@@ -26,12 +26,14 @@ export function Certificates() {
 }
 
 export function Profile() {
-  const photo = <img src="/img/p-nisal.webp" alt="" style={{ width: 'calc(64 * var(--v))', borderRadius: '50%' }} />;
+  const { student, myCourses } = useApp();
+  const done = myCourses.filter((c) => c.progress === 100).length;
+  const photo = <span className="pph"><Avatar name={student.name} photo={student.photo} /></span>;
   return (
     <Panel title="Profile">
-      <Row media={photo} title="Nisal Amarasekara" text="Student" />
-      <Row icon="book" title="Courses completed" text="Out of 6 enrolled" value="4" />
-      <Row icon="calendar" title="Learning time" text="Total" value="12h 30m" />
+      <Row media={photo} title={student.name} text={`Student · ${student.email}`} />
+      <Row icon="book" title="Courses completed" text={`Out of ${myCourses.length} enrolled`} value={done} />
+      <Row icon="calendar" title="Learning time" text="Total" value={myCourses.length ? '12h 30m' : '0h'} />
     </Panel>
   );
 }

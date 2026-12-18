@@ -1,58 +1,88 @@
-import { useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import Features from '../components/Features.jsx';
-import Hero from '../components/Hero.jsx';
+import { Link, useNavigate } from 'react-router-dom';
+import CtaBand from '../components/CtaBand.jsx';
 import Icon from '../components/Icon.jsx';
-import JoinBanner from '../components/JoinBanner.jsx';
+import Stats from '../components/Stats.jsx';
 
-function TargetIcon() {
-  return (
-    <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <g stroke="url(#gv)" strokeWidth="5"><circle cx="22" cy="26" r="19" /><circle cx="22" cy="26" r="10.5" /></g>
-      <circle cx="22" cy="26" r="4.5" fill="url(#gv)" />
-      <path d="m22 26 16-16" stroke="#4a5cff" strokeWidth="3" />
-      <path d="m35 12 1-7 6-5 1 5 5 1-5 6-7 1z" fill="#4a5cff" />
-    </svg>
-  );
-}
+const reasons = [
+  'Short, focused video lessons you can finish in a lunch break',
+  'Courses for beginners all the way to advanced learners',
+  'Progress tracking and certificates in your own dashboard',
+  'Friendly support whenever you get stuck',
+];
 
-function EyeIcon() {
-  return (
-    <svg viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M2 24C10 12 17 8.5 24 8.5S38 12 46 24C38 36 31 39.5 24 39.5S10 36 2 24z" fill="url(#gv)" />
-      <circle cx="24" cy="24" r="9" fill="#f5f2fe" />
-      <circle cx="24" cy="24" r="4.5" fill="#6a35f3" />
-    </svg>
-  );
-}
-
+// About page: editorial layout with a full-width photo.
 export default function About() {
   const navigate = useNavigate();
-  const features = useRef(null);
   return (
-    <main className="pg">
-      <Hero art="about" pill="About Our Platform" title={<>Learn. Grow. Achieve.<br />Deliciously <b>Interactive</b></>} button="Explore Courses" onButton={() => navigate('/courses')}>
-        We are passionate about making quality education <br />accessible, engaging, and interactive for everyone.
-      </Hero>
-      <div className="in">
-        <section className="mv">
-          <div>
-            <TargetIcon />
-            <span><h2>Our Mission</h2><p>To empower learners with innovative and interactive learning experiences that inspire personal and professional growth.</p></span>
+    <main className="s-main">
+      <section className="a-hero">
+        <img src="/img/photo-students.webp" alt="Students learning together around a laptop" />
+        <div className="s-wrap a-hero__text">
+          <span className="s-eyebrow s-eyebrow--dark">About us</span>
+          <h1>Learning that feels <em>simple</em></h1>
+          <p>We are passionate about making quality education accessible, engaging and interactive for everyone.</p>
+        </div>
+      </section>
+
+      <section className="a-intro">
+        <div className="s-wrap">
+          <p className="s-reveal">
+            Deliciously Interactive started with one idea: <b>good courses should be easy to start and easy to finish.</b> So we keep lessons short, clear and practical.
+          </p>
+        </div>
+      </section>
+
+      <section className="a-story">
+        <div className="s-wrap a-story__grid">
+          <div className="a-collage s-reveal">
+            <img className="a-collage__main" src="/img/photo-team.webp" alt="A small team working on laptops" loading="lazy" />
+            <img className="a-collage__small" src="/img/photo-pair.webp" alt="Two learners looking at code together" loading="lazy" />
           </div>
-          <div>
-            <EyeIcon />
-            <span><h2>Our Vision</h2><p>To build a global learning community where knowledge has no boundaries.</p></span>
+          <div className="s-reveal">
+            <span className="s-eyebrow">Why choose us</span>
+            <h2>The perfect platform for your learning journey</h2>
+            <p>We combine modern technology with engaging content to deliver a seamless and secure learning experience.</p>
+            <ul className="s-checks">
+              {reasons.map((r) => <li key={r}><Icon name="check" />{r}</li>)}
+            </ul>
+            <button className="s-btn s-btn--dark" onClick={() => navigate('/courses')}>Explore courses <Icon name="arrow" /></button>
           </div>
-        </section>
-        <section className="why">
-          <span className="pill">Why Choose Us?</span>
-          <h2>The Perfect Platform<br />for Your Learning Journey</h2>
-          <p>We combine modern technology with engaging content <br />to deliver a seamless and secure learning experience.</p>
-          <button className="btn" onClick={() => features.current.scrollIntoView({ block: 'center' })}>Learn More <Icon name="arrow" /></button>
-        </section>
-        <Features ref={features} />
-        <JoinBanner />
+        </div>
+      </section>
+
+      <section className="a-values">
+        <div className="s-wrap a-values__grid">
+          <article className="s-reveal">
+            <span className="a-num">01</span>
+            <h2>Our mission</h2>
+            <p>To empower learners with innovative and interactive learning experiences that inspire personal and professional growth.</p>
+          </article>
+          <article className="s-reveal">
+            <span className="a-num">02</span>
+            <h2>Our vision</h2>
+            <p>To build a global learning community where knowledge has no boundaries.</p>
+          </article>
+        </div>
+      </section>
+
+      <section className="a-numbers">
+        <div className="s-wrap">
+          <Stats />
+        </div>
+      </section>
+
+      <div className="s-wrap s-cta-wrap">
+        <CtaBand
+          title="Take the next step in your learning journey"
+          actions={(
+            <>
+              <Link className="s-btn s-btn--primary" to="/register">Get started <Icon name="arrow" /></Link>
+              <button className="s-btn s-btn--ghost" onClick={() => navigate('/contact')}>Talk to us</button>
+            </>
+          )}
+        >
+          Join thousands of learners growing their skills with us.
+        </CtaBand>
       </div>
     </main>
   );

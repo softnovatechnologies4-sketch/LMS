@@ -6,13 +6,15 @@ import MyCourseGrid from './MyCourseGrid.jsx';
 
 export default function StudentHome() {
   const { query } = useOutletContext();
-  const { myCourses, activity } = useApp();
+  const { myCourses, activity, student } = useApp();
+  const done = myCourses.filter((c) => c.progress === 100).length;
+  const overall = myCourses.length ? Math.round(myCourses.reduce((sum, c) => sum + c.progress, 0) / myCourses.length) : 0;
   const shown = query ? myCourses.filter((c) => matches(query, c.title)) : myCourses.slice(0, 4);
 
   return (
     <div className="sg">
       <section className="wel">
-        <p>Welcome back, <b>Nisal!</b> 👋</p>
+        <p>{student.photo ? 'Welcome back' : 'Welcome'}, <b>{student.name.split(' ')[0]}!</b> 👋</p>
         <h1>Continue <span>Your Learning Journey</span></h1>
         <p>Explore your courses, watch videos and achieve your goals.</p>
         <Link className="btn" to="/dashboard/courses">Go to My Courses <Icon name="arrow" /></Link>
@@ -21,13 +23,13 @@ export default function StudentHome() {
       <section className="card prog">
         <h2>Your Learning Progress</h2>
         <div className="o">
-          <div><p>Overall Progress</p><b>68%</b></div>
+          <div><p>Overall Progress</p><b>{overall}%</b></div>
           <img src="/img/trophy.webp" alt="" />
         </div>
-        <ProgressBar value={68} />
+        <ProgressBar value={overall} />
         <div className="s">
-          <div><b>4 / 6</b><span>Courses Completed</span></div>
-          <div><b>12h 30m</b><span>Learning Time</span></div>
+          <div><b>{done} / {myCourses.length}</b><span>Courses Completed</span></div>
+          <div><b>{myCourses.length ? '12h 30m' : '0h'}</b><span>Learning Time</span></div>
         </div>
       </section>
 
