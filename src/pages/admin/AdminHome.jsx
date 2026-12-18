@@ -16,7 +16,7 @@ export default function AdminHome() {
   return (
     <>
       <div className="ah">
-        <div><h1>Admin Dashboard</h1><p>Manage your platform with ease</p></div>
+        <div><span className="ah__hi">Welcome back, Admin 👋</span><h1>Admin Dashboard</h1><p>Manage your platform with ease</p></div>
         <Select label="Date range" value={days} onChange={setDays} options={ranges} />
       </div>
       <div className="ag">

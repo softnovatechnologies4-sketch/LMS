@@ -23,6 +23,7 @@ export default function SiteHeader() {
   }, []);
 
   useEffect(() => setOpen(false), [pathname]);
+  const login = () => { setOpen(false); openModal(<LoginModal />); };
 
   return (
     <header className={`s-header${scrolled ? ' is-scrolled' : ''}${open ? ' is-open' : ''}`}>
@@ -32,13 +33,18 @@ export default function SiteHeader() {
           {links.map(([to, label]) => (
             <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'is-active' : '')}>{label}</NavLink>
           ))}
+          {/* Phones: Login and Sign up live inside the menu */}
+          <div className="s-nav__auth">
+            <button className="s-btn s-login" onClick={login}>Login</button>
+            <Link className="s-btn s-btn--primary" to="/register">Sign up</Link>
+          </div>
         </nav>
         <div className="s-header__actions">
           <button className="s-icon-btn" aria-label="Search courses" onClick={() => navigate('/courses', { state: { focusSearch: Date.now() } })}>
             <Icon name="search" />
           </button>
-          <button className="s-btn s-btn--sm s-login" onClick={() => openModal(<LoginModal />)}>Login</button>
-          <Link className="s-btn s-btn--primary s-btn--sm" to="/register">Sign up</Link>
+          <button className="s-btn s-btn--sm s-login s-bar-auth" onClick={login}>Login</button>
+          <Link className="s-btn s-btn--primary s-btn--sm s-bar-auth" to="/register">Sign up</Link>
           <button className="s-icon-btn s-menu-btn" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(!open)}>
             <Icon name="menu" />
           </button>

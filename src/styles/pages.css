@@ -941,3 +941,202 @@
   font-size: calc(12 * var(--v));
   color: #7a9584;
 }
+
+/* ---------- header on phones and small tablets: Login / Sign up move into the menu ---------- */
+.s-nav__auth {
+  display: none;
+}
+@media (max-width: 860px) {
+  .s-header .s-bar-auth {
+    display: none;
+  }
+  .s-nav__auth {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 10px;
+    padding-top: 16px;
+    border-top: 1px solid var(--s-line);
+  }
+  .s-nav .s-nav__auth .s-btn {
+    height: 48px;
+    padding: 0 16px;
+    justify-content: center;
+    font-size: 15px;
+  }
+  .s-nav .s-nav__auth .s-btn--primary {
+    color: #fff; /* the menu's link colour would otherwise make it grey */
+  }
+}
+
+/* =====================================================================
+   Dashboards on tablets and phones
+   ===================================================================== */
+/* tablets: number cards 2 + 2 (4 in a row once there is room), never 3 + 1 */
+@media (max-width: 1199px) {
+  .ks {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .ks {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  /* page title, then the date menu underneath */
+  .ah {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  /* number cards: two per row, compact */
+  .ks {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .kpi {
+    padding: 14px;
+    border-radius: 14px;
+  }
+  .kpi__top span {
+    font-size: 13px;
+  }
+  .kpi__top i {
+    width: 34px;
+    height: 34px;
+    font-size: 17px;
+    border-radius: 10px;
+  }
+  .kpi > b {
+    font-size: 24px;
+    margin-top: 6px;
+  }
+  .kpi__foot {
+    margin-top: 8px;
+  }
+  .kpi__foot small {
+    display: none;
+  }
+  /* My Courses: two cards per row */
+  .mcs {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .m {
+    min-height: 0;
+  }
+  .m h3 {
+    font-size: 13.5px;
+    padding: 10px 10px 6px;
+  }
+  .m .p {
+    margin: auto 10px 12px;
+    font-size: 12px;
+    gap: 8px;
+  }
+  .m .t span {
+    font-size: 11px;
+    height: 22px;
+    padding-inline: 9px;
+    right: 6px;
+  }
+  /* list rows (Courses, Students, Messages, Settings…): the value goes under the text */
+  .sub .row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 2px;
+  }
+  .sub .row > span:last-child {
+    grid-column: 2;
+    margin-left: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .sub .row > span:last-child:empty {
+    display: none;
+  }
+}
+
+/* ---------- admin dashboard on phones: welcome banner + compact promo ---------- */
+.ah__hi {
+  display: none;
+}
+@media (max-width: 600px) {
+  #adm .ah {
+    position: relative;
+    overflow: hidden;
+    margin: 4px 0 14px;
+    padding: 20px;
+    border-radius: 18px;
+    color: #fff;
+    background:
+      radial-gradient(ellipse 70% 90% at 100% 0%, #1db44a59, #0000 70%),
+      radial-gradient(ellipse 50% 60% at 0% 100%, #1db44a2e, #0000 70%),
+      linear-gradient(150deg, #0a3316, #04110a);
+    box-shadow: 0 14px 30px -16px #04110acc;
+  }
+  #adm .ah__hi {
+    display: block;
+    font-size: 14px;
+    color: #b9dcc4;
+    margin-bottom: 4px;
+  }
+  #adm .ah h1 {
+    color: #fff;
+    font-size: 26px;
+  }
+  #adm .ah p {
+    color: #c9ddd0;
+    font-size: 14px;
+    margin-top: 2px;
+  }
+  #adm .ah .sel select {
+    height: 38px;
+    color: #fff;
+    background: #ffffff14;
+    border-color: #ffffff33;
+  }
+  #adm .ah .sel select option {
+    color: #0b1f12;
+  }
+  #adm .ah .sel svg {
+    color: #fff;
+  }
+  .kpi__top span {
+    font-size: 12.5px;
+    line-height: 1.25;
+  }
+  #adm .rw .card {
+    padding: 16px;
+  }
+  #adm .promo {
+    min-height: 0;
+    padding: 22px 20px;
+    border-radius: 18px;
+    /* text on the dark left, the cap-and-books picture on the right */
+    background:
+      linear-gradient(90deg, #06240f 64%, #06240f00 88%),
+      url(/img/promo.webp) 100% 100% / auto 100% no-repeat,
+      #06240f;
+  }
+  #adm .promo h2 {
+    font-size: 20px;
+    line-height: 1.25;
+    max-width: 62%;
+  }
+  #adm .promo p {
+    font-size: 13.5px;
+    line-height: 1.45;
+    margin-top: 6px;
+    max-width: 62%;
+  }
+  #adm .promo .btn {
+    align-self: flex-start;
+    width: auto;
+    margin: 16px 0 0;
+    height: 40px;
+    font-size: 14px;
+  }
+}
