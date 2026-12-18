@@ -1,0 +1,53 @@
+import { useLayoutEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import SiteLayout from './components/SiteLayout.jsx';
+import Home from './pages/Home.jsx';
+import About from './pages/About.jsx';
+import Courses from './pages/Courses.jsx';
+import Contact from './pages/Contact.jsx';
+import StudentLayout from './pages/student/StudentLayout.jsx';
+import StudentHome from './pages/student/StudentHome.jsx';
+import * as Student from './pages/student/StudentViews.jsx';
+import AdminLayout from './pages/admin/AdminLayout.jsx';
+import AdminHome from './pages/admin/AdminHome.jsx';
+import * as Admin from './pages/admin/AdminViews.jsx';
+
+export default function App() {
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [pathname]);
+
+  return (
+    <Routes>
+      <Route element={<SiteLayout />}>
+        {/* Change "/about" to "/home" to open the site on the Home page */}
+        <Route index element={<Navigate to="/about" replace />} />
+        <Route path="home" element={<Home />} />
+        <Route path="about" element={<About />} />
+        <Route path="courses" element={<Courses />} />
+        <Route path="contact" element={<Contact />} />
+      </Route>
+
+      <Route path="dashboard" element={<StudentLayout />}>
+        <Route index element={<StudentHome />} />
+        <Route path="courses" element={<Student.MyCourses />} />
+        <Route path="certificates" element={<Student.Certificates />} />
+        <Route path="profile" element={<Student.Profile />} />
+        <Route path="notifications" element={<Student.Notifications />} />
+        <Route path="activity" element={<Student.Activity />} />
+      </Route>
+
+      <Route path="admin" element={<AdminLayout />}>
+        <Route index element={<AdminHome />} />
+        <Route path="courses" element={<Admin.AdminCourses />} />
+        <Route path="students" element={<Admin.Students />} />
+        <Route path="analytics" element={<Admin.Analytics />} />
+        <Route path="messages" element={<Admin.Messages />} />
+        <Route path="settings" element={<Admin.Settings />} />
+      </Route>
+
+      <Route path="*" element={<Navigate to="/about" replace />} />
+    </Routes>
+  );
+}
