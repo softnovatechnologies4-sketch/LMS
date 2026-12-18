@@ -477,35 +477,8 @@ body {
 }
 
 /* admin stat tiles */
-.k {
-  border: 1px solid #ffffffb3;
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.25s var(--ease), box-shadow 0.25s;
-}
-.k:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-md);
-}
-.k > i {
-  border-radius: calc(12 * var(--v));
-}
 
 /* quick actions + lists */
-.qa button {
-  background: var(--g-50);
-  border: 1px solid var(--line);
-  box-shadow: none;
-  transition: background 0.2s, color 0.2s, transform 0.2s var(--ease), box-shadow 0.2s;
-}
-.qa button:hover {
-  background: var(--g-500);
-  color: #fff;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 18px #1db44a40;
-}
-.qa button:hover svg {
-  color: #fff;
-}
 .er,
 .act .r {
   border-radius: calc(8 * var(--v));

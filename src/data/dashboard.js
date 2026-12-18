@@ -33,6 +33,8 @@ export const enrollments = [
   { id: 1, name: 'Kasun Perera', course: 'React Course', time: '2 min ago', photo: 'p-kasun.webp' },
   { id: 2, name: 'Dilhani Fernando', course: 'AI Fundamentals', time: '5 min ago', photo: 'p-dilhani.webp' },
   { id: 3, name: 'Sanjaya Silva', course: 'Data Science', time: '10 min ago', photo: 'p-sanjaya.webp' },
+  { id: 4, name: 'Tharushi Jayasinghe', course: 'UI/UX Design', time: '25 min ago', photo: null },
+  { id: 5, name: 'Ravindu Wickramasinghe', course: 'Python Basics', time: '1 hour ago', photo: null },
 ];
 
 export const messages = [

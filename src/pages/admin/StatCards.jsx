@@ -2,21 +2,29 @@ import Icon from '../../components/Icon.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { stats } from '../../data/dashboard.js';
 
+// The four number cards at the top of the admin dashboard and the Analytics page.
 export default function StatCards({ days = 30, style }) {
   const { totalCourses } = useApp();
   const s = stats[days];
   const cards = [
-    { icon: 'courseTile', label: 'Total Courses', value: totalCourses, change: s.newCourses, color: '#1aa243', background: 'linear-gradient(120deg, #eaf9ef, #e2f7e8)' },
-    { icon: 'users', label: 'Total Students', value: s.students, change: s.studentsUp, color: '#16c2a5', background: 'linear-gradient(120deg, #e2f6e8, #d7f4e0)' },
-    { icon: 'playCircle', label: 'Total Views', value: s.views, change: s.viewsUp, color: '#10a862', background: 'linear-gradient(120deg, #d3f0e4, #b9e8d6)' },
-    { icon: 'check', label: 'Completion Rate', value: s.completion, change: s.completionUp, color: '#ff9a12', background: 'linear-gradient(120deg, #fdebdd, #fde0c6)' },
+    { icon: 'book', label: 'Total Courses', value: totalCourses, change: s.newCourses },
+    { icon: 'users', label: 'Total Students', value: s.students, change: s.studentsUp },
+    { icon: 'playCircle', label: 'Total Views', value: s.views, change: s.viewsUp },
+    { icon: 'certificate', label: 'Completion Rate', value: s.completion, change: s.completionUp },
   ];
   return (
     <div className="ks" style={style}>
       {cards.map((c) => (
-        <div className="k" key={c.label} style={{ background: c.background }}>
-          <i style={{ color: c.color }}><Icon name={c.icon} /></i>
-          <div><span>{c.label}</span><b>{c.value}</b><em><Icon name="arrowUp" />{c.change}</em></div>
+        <div className="kpi card" key={c.label}>
+          <div className="kpi__top">
+            <span>{c.label}</span>
+            <i><Icon name={c.icon} /></i>
+          </div>
+          <b>{c.value}</b>
+          <div className="kpi__foot">
+            <em><Icon name="arrowUp" />{c.change}</em>
+            <small>last {days} days</small>
+          </div>
         </div>
       ))}
     </div>

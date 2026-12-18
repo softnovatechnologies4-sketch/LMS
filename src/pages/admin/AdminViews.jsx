@@ -60,7 +60,7 @@ export function Messages() {
 export function Settings() {
   return (
     <Panel title="Settings">
-      <Row icon="cap" title="Platform name" text="Shown in the header and footer" value="Deliciously Interactive" />
+      <Row icon="cap" title="Platform name" text="Shown in the header and footer" value="Everything Practically" />
       <Row icon="mail" title="Support email" text="Shown on the Contact page" value="support@deliciouslyinteractive.com" />
       <Row icon="pin" title="Location" text="Shown on the Contact page" value="Colombo, Sri Lanka" />
     </Panel>

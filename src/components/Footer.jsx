@@ -35,7 +35,7 @@ export default function Footer() {
           </div>
         </div>
         <div className="s-footer__bottom">
-          <span>© 2026 Deliciously Interactive. All rights reserved.</span>
+          <span>© 2026 Everything Practically. All rights reserved.</span>
           <span>Powered by Innovation <Icon name="heart" /></span>
         </div>
       </div>

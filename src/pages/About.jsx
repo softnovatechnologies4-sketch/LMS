@@ -27,7 +27,7 @@ export default function About() {
       <section className="a-intro">
         <div className="s-wrap">
           <p className="s-reveal">
-            Deliciously Interactive started with one idea: <b>good courses should be easy to start and easy to finish.</b> So we keep lessons short, clear and practical.
+            Everything Practically started with one idea: <b>good courses should be easy to start and easy to finish.</b> So we keep lessons short, clear and practical.
           </p>
         </div>
       </section>

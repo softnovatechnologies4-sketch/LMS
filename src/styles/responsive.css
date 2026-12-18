@@ -122,8 +122,8 @@
   }
   .er,
   .act .r,
-  .k span,
-  .k em,
+  .kpi__top span,
+  .kpi__foot em,
   .mch p,
   .prog .s span {
     font-size: 14px;

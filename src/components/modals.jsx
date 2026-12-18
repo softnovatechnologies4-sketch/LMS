@@ -12,7 +12,7 @@ export function LoginModal() {
   // Replace these two buttons with your real sign-in form.
   return (
     <>
-      <h2>Welcome to Deliciously Interactive</h2>
+      <h2>Welcome to Everything Practically</h2>
       <p>Accounts aren't connected in this preview, so pick a dashboard to open.</p>
       <button className="btn" onClick={() => open('/dashboard')}>Continue as Student</button>
       <button className="btn alt" onClick={() => open('/admin')}>Continue as Admin</button>
@@ -110,22 +110,3 @@ export function AddStudentModal() {
   );
 }
 
-export function UploadVideoModal() {
-  const { showToast, closeModal } = useApp();
-  const onSubmit = (event) => {
-    const { video } = readForm(event);
-    // Send `video` to your storage service here.
-    showToast(`"${video.name}" looks fine. Nothing was uploaded.`);
-    closeModal();
-  };
-  return (
-    <>
-      <h2>Upload Video</h2>
-      <p>Video storage isn't connected in this preview. You can pick a file to see how the form works.</p>
-      <form onSubmit={onSubmit}>
-        <label>Video file<input type="file" name="video" accept="video/*" required /></label>
-        <button className="btn">Check Video</button>
-      </form>
-    </>
-  );
-}
