@@ -11,7 +11,7 @@ const nav = [
   { to: '/dashboard/certificates', icon: 'certificate', label: 'Certificates' },
   { to: '/dashboard/profile', icon: 'user', label: 'Profile' },
   { to: '/dashboard/notifications', icon: 'bell', label: 'Notifications' },
-  { to: '/about', icon: 'logout', label: 'Logout' },
+  { to: '/home', icon: 'logout', label: 'Logout' },
 ];
 
 const background = (

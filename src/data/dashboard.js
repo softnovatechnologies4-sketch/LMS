@@ -1,12 +1,19 @@
 // Sample data for both dashboards. Replace it with data from your backend.
 
 // ---------- student ----------
-export const myCourses = [
-  { id: 1, title: 'Web Development with React', image: 'd-react.webp', status: 'In Progress', progress: 60 },
-  { id: 2, title: 'Artificial Intelligence Fundamentals', image: 'd-ai.webp', status: 'Enrolled', progress: 25 },
-  { id: 3, title: 'UI/UX Design Masterclass', image: 'd-uiux.webp', status: 'Completed', progress: 100 },
-  { id: 4, title: 'Data Science Essentials', image: 'd-data.webp', status: 'Enrolled', progress: 0 },
+// Every student account. `access` lists the course ids the admin has opened for them; a student
+// sees only those courses. `progress` is how far they are in each one (0-100).
+export const students = [
+  { id: 's1', name: 'Nisal Amarasekara', email: 'nisal@example.com', photo: 'p-nisal.webp', access: [1, 2, 3, 4], progress: { 1: 60, 2: 25, 3: 100, 4: 0 } },
+  { id: 's2', name: 'Kasun Perera', email: 'kasun@example.com', photo: 'p-kasun.webp', access: [1, 5], progress: { 1: 40 } },
+  { id: 's3', name: 'Dilhani Fernando', email: 'dilhani@example.com', photo: 'p-dilhani.webp', access: [2], progress: { 2: 15 } },
+  { id: 's4', name: 'Sanjaya Silva', email: 'sanjaya@example.com', photo: 'p-sanjaya.webp', access: [4, 7], progress: {} },
+  { id: 's5', name: 'Tharushi Jayasinghe', email: 'tharushi@example.com', photo: null, access: [3], progress: {} },
+  { id: 's6', name: 'Ravindu Wickramasinghe', email: 'ravindu@example.com', photo: null, access: [], progress: {} },
 ];
+
+// The student who is signed in on the student dashboard.
+export const signedInStudent = 's1';
 
 export const activity = [
   { id: 1, icon: 'playRound', text: 'Watched: React Hooks', time: '2 hours ago' },
@@ -51,4 +58,3 @@ export const chartData = {
   year: { name: 'This Year', labels: ['Jan', 'Mar', 'May', 'Jul', 'Sep', 'Nov'], values: [0.9, 1.2, 1.5, 1.4, 1.9, 2.3, 2.1, 2.7, 3, 2.9, 3.6], highlight: 8 },
 };
 
-export const student = { name: 'Nisal Amarasekara', email: 'nisal@example.com', photo: 'p-nisal.webp' };

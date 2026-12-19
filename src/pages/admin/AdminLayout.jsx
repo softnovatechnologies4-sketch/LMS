@@ -10,7 +10,7 @@ const nav = [
   { to: '/admin/analytics', icon: 'chart', label: 'Analytics' },
   { to: '/admin/messages', icon: 'chat', label: 'Messages' },
   { to: '/admin/settings', icon: 'gear', label: 'Settings' },
-  { to: '/about', icon: 'logout', label: 'Logout' },
+  { to: '/home', icon: 'logout', label: 'Logout' },
 ];
 
 export default function AdminLayout() {

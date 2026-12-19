@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
 import { useLang } from '../i18n/LangContext.jsx';
 import LangToggle from './LangToggle.jsx';
+import ThemeToggle from './ThemeToggle.jsx';
 import Brand from './Brand.jsx';
 import Icon from './Icon.jsx';
 import { LoginModal } from './modals.jsx';
@@ -46,6 +47,7 @@ export default function SiteHeader() {
           <button className="s-icon-btn" aria-label={t('Search courses')} onClick={() => navigate('/courses', { state: { focusSearch: Date.now() } })}>
             <Icon name="search" />
           </button>
+          <ThemeToggle className="s-icon-btn" />
           <LangToggle />
           <button className="s-btn s-btn--sm s-login s-bar-auth" onClick={login}>{t('Login')}</button>
           <Link className="s-btn s-btn--primary s-btn--sm s-bar-auth" to="/register">{t('Sign up')}</Link>

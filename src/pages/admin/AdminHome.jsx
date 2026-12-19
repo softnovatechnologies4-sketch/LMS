@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Avatar, Select } from '../../components/dashboardParts.jsx';
 import Icon from '../../components/Icon.jsx';
-import { AddCourseModal } from '../../components/modals.jsx';
+import { AddCourseDrawer } from '../../components/modals.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { useLang } from '../../i18n/LangContext.jsx';
 import AnalyticsChart from './AnalyticsChart.jsx';
 import StatCards from './StatCards.jsx';
 
 export default function AdminHome() {
-  const { enrollments, openModal } = useApp();
+  const { enrollments, openDrawer } = useApp();
   const { t, lang } = useLang();
   const si = lang === 'si';
   const [days, setDays] = useState(30);
@@ -43,7 +43,7 @@ export default function AdminHome() {
         <section className="promo">
           <h2>{si ? <>වඩා හොඳ<br />ඉගෙනුම් ප්‍රජාවක් ගොඩනගමු</> : <>Build a Better<br />Learning Community</>}</h2>
           <p>{si ? <>ගුණාත්මක අධ්‍යාපනයෙන්<br />තවත් සිසුන් සවිබල ගන්වන්න.</> : <>Empower more students<br />with quality education.</>}</p>
-          <button className="btn" onClick={() => openModal(<AddCourseModal />)}>{t('Create Course')} <Icon name="arrow" /></button>
+          <button className="btn" onClick={() => openDrawer(<AddCourseDrawer />)}>{t('Create Course')} <Icon name="arrow" /></button>
         </section>
       </div>
     </>

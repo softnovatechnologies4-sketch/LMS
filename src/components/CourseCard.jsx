@@ -1,5 +1,6 @@
 import { useApp } from '../context/AppContext.jsx';
 import { useLang } from '../i18n/LangContext.jsx';
+import { courseImage } from '../data/courses.js';
 import Icon from './Icon.jsx';
 import { CourseModal } from './modals.jsx';
 
@@ -10,7 +11,7 @@ export default function CourseCard({ course }) {
   return (
     <article className="s-course s-reveal">
       <div className="s-course__media">
-        <img src={`/img/${course.image}`} alt="" loading="lazy" />
+        <img src={courseImage(course)} alt="" loading="lazy" />
         <span className="s-chip">{t(course.category)}</span>
       </div>
       <div className="s-course__body">

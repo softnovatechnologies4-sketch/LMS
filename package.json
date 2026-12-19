@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "predev": "node scripts/build-dark-css.mjs",
     "build": "vite build",
+    "prebuild": "node scripts/build-dark-css.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -4,6 +4,8 @@ import { useApp } from '../../context/AppContext.jsx';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { notifications } from '../../data/dashboard.js';
 import MyCourseGrid from './MyCourseGrid.jsx';
+import Icon from '../../components/Icon.jsx';
+import { PaymentDrawer, PayStatus, SlipThumb } from '../../components/payments.jsx';
 
 export function MyCourses() {
   const { query } = useOutletContext();
@@ -29,16 +31,39 @@ export function Certificates() {
 }
 
 export function Profile() {
-  const { student, myCourses } = useApp();
+  const { student, myCourses, myPayments, courses, openDrawer } = useApp();
   const { t } = useLang();
   const done = myCourses.filter((c) => c.progress === 100).length;
   const photo = <span className="pph"><Avatar name={student.name} photo={student.photo} /></span>;
   return (
+    <>
     <Panel title={t('Profile')}>
       <Row media={photo} title={student.name} text={`${t('Student')} · ${student.email}`} />
       <Row icon="book" title={t('Courses completed')} text={t('Out of {n} enrolled', { n: myCourses.length })} value={done} />
       <Row icon="calendar" title={t('Learning time')} text={t('Total')} value={t(myCourses.length ? '12h 30m' : '0h')} />
     </Panel>
+    <Panel
+      title={t('Payment slips')}
+      action={<button className="btn" onClick={() => openDrawer(<PaymentDrawer />)}><Icon name="upload" />{t('Upload payment slip')}</button>}
+    >
+      {myPayments.length === 0 ? (
+        <p className="pay-empty">{t('Paid for a course? Upload the slip here and the admin will open it for you.')}</p>
+      ) : (
+        myPayments.map((p) => {
+          const course = courses.find((c) => c.id === p.courseId);
+          return (
+            <Row
+              key={p.id}
+              media={<span className="slip-th"><SlipThumb slip={p.slip} /></span>}
+              title={t(course.title)}
+              text={[p.date, p.amount && `Rs. ${p.amount}`, p.reference].filter(Boolean).join(' · ')}
+              value={<PayStatus status={p.status} />}
+            />
+          );
+        })
+      )}
+    </Panel>
+    </>
   );
 }
 

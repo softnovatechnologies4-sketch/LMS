@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useLang } from '../i18n/LangContext.jsx';
 
 // Shows its children in a dialog. With no children, the dialog is closed.
-export default function Modal({ children, onClose }) {
+// side: open as a panel that slides in from the right edge.
+export default function Modal({ children, onClose, side }) {
   const { t } = useLang();
   const ref = useRef(null);
   const isOpen = Boolean(children);
@@ -14,7 +15,7 @@ export default function Modal({ children, onClose }) {
   }, [isOpen]);
 
   return (
-    <dialog ref={ref} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className={side ? 'drawer' : ''} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="dl">
         <button className="x" type="button" onClick={onClose} aria-label={t('Close')}>×</button>
         {children}

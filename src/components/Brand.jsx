@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 
 export default function Brand({ tagline }) {
   return (
-    <Link className="brand" to="/about">
+    <Link className="brand" to="/home">
       <img src="/img/logo.webp" alt="" width="52" height="52" />
       <span>
         Everything<b>Practically</b>

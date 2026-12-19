@@ -1,0 +1,36 @@
+/* Dark mode: hand-made touches on top of the generated dark.css. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+.theme-btn--db + .bell {
+  margin-left: calc(10 * var(--v));
+}
+.lang-btn--db + .theme-btn--db {
+  margin-left: 0;
+}
+/* Stat numbers use a dark text gradient in light mode */
+:root[data-theme='dark'] .s-stats b {
+  background: linear-gradient(180deg, #fff, #8fe3a8);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+/* Dark buttons would vanish on the dark page */
+:root[data-theme='dark'] .s-btn--dark {
+  background: #1a2e22;
+  border: 1px solid #2c4a37;
+}
+:root[data-theme='dark'] .s-btn--dark:hover {
+  background: #23402e;
+}
+/* Status labels on dark cards */
+:root[data-theme='dark'] .pst--pending {
+  background: #3a2c0d;
+  color: #f5c15a;
+}
+:root[data-theme='dark'] .pst--rejected {
+  background: #3a1416;
+  color: #ff8a8e;
+}
+:root[data-theme='dark'] .slp__acts .btn.alt {
+  color: #ff8a8e;
+}

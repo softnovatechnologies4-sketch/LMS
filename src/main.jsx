@@ -12,6 +12,8 @@ import './styles/polish.css';
 import './styles/responsive.css';
 import './styles/site.css';
 import './styles/pages.css';
+import './styles/dark.css'; // made by scripts/build-dark-css.mjs
+import './styles/theme.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

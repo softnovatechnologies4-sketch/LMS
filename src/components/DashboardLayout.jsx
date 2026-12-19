@@ -5,6 +5,7 @@ import Gradients from './Gradients.jsx';
 import { useLang } from '../i18n/LangContext.jsx';
 import Icon from './Icon.jsx';
 import LangToggle from './LangToggle.jsx';
+import ThemeToggle from './ThemeToggle.jsx';
 
 // Shared frame for both dashboards: sidebar, search bar, bell and profile.
 // Pages read the search text with useOutletContext(). langSwitch adds the English / Sinhala button.
@@ -53,6 +54,7 @@ export default function DashboardLayout({ id, nav, card, background, placeholder
               <input type="search" placeholder={t(placeholder)} aria-label={t('Search')} value={query} onChange={(e) => onSearch(e.target.value)} />
             </label>
             {langSwitch && <LangToggle className="lang-btn--db" />}
+            <ThemeToggle className="bell theme-btn--db" />
             <Link className="bell" to={alertsPath} aria-label={t('Notifications')} onClick={() => onNavigate(alertsPath)}><Icon name="bell" />{badge}</Link>
             {profile}
           </div>
