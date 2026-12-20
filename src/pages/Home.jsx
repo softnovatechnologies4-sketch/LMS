@@ -31,8 +31,8 @@ export default function Home() {
       image: `/img/${photo}`,
     };
   };
-  const fiverr = track('fiverr', 'photo-study.webp');
-  const trading = track('trad', 'slide-courses.webp');
+  const fiverr = track('fiverr', 'home-fiverr.webp');
+  const trading = track('trad', 'home-trading.webp');
 
   // Change the slides here: image is a file in public/img.
   const slides = [
