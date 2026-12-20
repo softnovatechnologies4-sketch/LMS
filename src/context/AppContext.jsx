@@ -255,6 +255,7 @@ function Provider({ children }) {
       addCategory: (fields) => run(() => api.addCategory(fields), t('Category added.')),
       setCategoryImage: (id, file) => run(() => api.setCategoryImage(id, file), t('Picture saved.')),
       addCategories: (names) => run(() => api.addCategories(names), t(names.length > 1 ? 'Categories added.' : 'Category added.')),
+      renameCategory: (id, name, courseIds) => run(() => api.renameCategory(id, name, courseIds), t('Category saved.')),
       updateCategory: (id, fields) => run(() => api.updateCategory(id, fields), t('Category saved.')),
       deleteCategory: (id) => run(() => api.deleteCategory(id), t('Category deleted.')),
 

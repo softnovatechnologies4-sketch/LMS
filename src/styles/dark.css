@@ -2124,3 +2124,38 @@
 :where([data-theme='dark']) .s-checks li b {
   color: #e6f0e9;
 }
+:where([data-theme='dark']) .cat-list__edit input {
+  border: 1px solid #24422d;
+  border-radius: 9px;
+  background: #181818;
+  color: #e6f0ea;
+}
+:where([data-theme='dark']) .cat-list__edit input:focus {
+  outline: 2px solid #1db44a;
+  outline-offset: 1px;
+}
+:root:where([data-theme='dark'])[data-theme='dark'] .cat-list__edit input {
+  background: #0d1f15;
+  border-color: #24503a;
+  color: #e6f4ea;
+}
+:where([data-theme='dark']) .sub .cat-list .btn.cat-list__editbtn,
+:where([data-theme='dark']) .sub .cat-list .btn.cat-list__cancel {
+  background: transparent;
+  border: 1px solid #24422d;
+  color: #4de581;
+  box-shadow: none;
+}
+:where([data-theme='dark']) .sub .cat-list .btn.cat-list__editbtn:hover:not(:disabled),
+:where([data-theme='dark']) .sub .cat-list .btn.cat-list__cancel:hover:not(:disabled) {
+  background: #173020;
+}
+:root:where([data-theme='dark'])[data-theme='dark'] .sub .cat-list .btn.cat-list__editbtn,
+:root:where([data-theme='dark'])[data-theme='dark'] .sub .cat-list .btn.cat-list__cancel {
+  border-color: #2a5a40;
+  color: #7fdc9d;
+}
+:root:where([data-theme='dark'])[data-theme='dark'] .sub .cat-list .btn.cat-list__editbtn:hover:not(:disabled),
+:root:where([data-theme='dark'])[data-theme='dark'] .sub .cat-list .btn.cat-list__cancel:hover:not(:disabled) {
+  background: #12301f;
+}

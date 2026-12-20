@@ -2844,3 +2844,101 @@ fieldset.dw__body:disabled {
     height: 660px;
   }
 }
+
+/* Admin -> Categories: Edit button and the rename form */
+.cat-list li {
+  grid-template-columns: 112px minmax(0, 1fr) minmax(0, 220px) auto auto;
+}
+.sub .cat-list > li > .btn.alt:not(.yt__del) {
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 13px;
+  gap: 6px;
+}
+.cat-list .btn .i,
+.cat-list .btn svg {
+  width: 15px;
+  height: 15px;
+}
+.cat-list__edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.cat-list__edit input {
+  flex: 1 1 160px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  border: 1px solid #bfe8cc;
+  border-radius: 9px;
+  background: #fff;
+  color: #10301f;
+}
+.cat-list__edit input:focus {
+  outline: 2px solid #1db44a;
+  outline-offset: 1px;
+}
+.sub .cat-list__edit .btn {
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 13px;
+}
+:root[data-theme='dark'] .cat-list__edit input {
+  background: #0d1f15;
+  border-color: #24503a;
+  color: #e6f4ea;
+}
+@media (max-width: 700px) {
+  .cat-list li {
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+  }
+  .cat-list__si {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .cat-list__edit {
+    grid-column: 1 / -1;
+  }
+}
+/* Edit and Cancel are quiet outline buttons, like Delete but green */
+.sub .cat-list .btn.cat-list__editbtn,
+.sub .cat-list .btn.cat-list__cancel {
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 13px;
+  background: transparent;
+  border: 1px solid #bfe8cc;
+  color: #13843a;
+  box-shadow: none;
+}
+.sub .cat-list .btn.cat-list__editbtn:hover:not(:disabled),
+.sub .cat-list .btn.cat-list__cancel:hover:not(:disabled) {
+  background: #eaf8ef;
+}
+:root[data-theme='dark'] .sub .cat-list .btn.cat-list__editbtn,
+:root[data-theme='dark'] .sub .cat-list .btn.cat-list__cancel {
+  border-color: #2a5a40;
+  color: #7fdc9d;
+}
+:root[data-theme='dark'] .sub .cat-list .btn.cat-list__editbtn:hover:not(:disabled),
+:root[data-theme='dark'] .sub .cat-list .btn.cat-list__cancel:hover:not(:disabled) {
+  background: #12301f;
+}
+@media (max-width: 700px) {
+  .cat-list li {
+    grid-template-columns: 96px minmax(0, 1fr) auto auto;
+    grid-template-areas: 'pic name name name' 'si si si si' '. . edit del';
+  }
+  .cat-list__pic { grid-area: pic; }
+  .cat-list__name { grid-area: name; }
+  .cat-list__si { grid-column: 1 / -1; grid-row: 2; }
+  .cat-list .cat-list__editbtn { grid-area: edit; }
+  .cat-list .yt__del { grid-area: del; }
+}

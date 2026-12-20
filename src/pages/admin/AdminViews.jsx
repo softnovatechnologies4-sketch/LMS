@@ -213,12 +213,13 @@ export function Messages() {
 
 // Course categories: the list the Add Course panel, the Courses page filter and the footer use.
 export function Categories() {
-  const { categories, courses, addCategory, addCategories, updateCategory, setCategoryImage, deleteCategory, openModal, showToast } = useApp();
+  const { categories, courses, addCategory, addCategories, updateCategory, renameCategory, setCategoryImage, deleteCategory, openModal, showToast } = useApp();
   const { t } = useLang();
   const [busy, setBusy] = useState(false);
   const [percent, setPercent] = useState(null);
   const [picture, pickPicture, pictureError, clearPicture] = useFile('image');
   const [changing, setChanging] = useState(null); // id of the row whose picture is uploading
+  const [editing, setEditing] = useState(null); // id of the row whose name is being changed
   const used = (name) => courses.filter((c) => c.category === name).length;
 
   const addStarters = async () => {
@@ -261,6 +262,19 @@ export function Categories() {
     setChanging(c.id);
     await setCategoryImage(c.id, file);
     setChanging(null);
+  };
+  const saveName = async (event, c) => {
+    event.preventDefault();
+    const name = String(new FormData(event.currentTarget).get('name')).trim();
+    if (!name || name === c.name) return setEditing(null);
+    if (categories.some((x) => x.id !== c.id && x.name.toLowerCase() === name.toLowerCase())) {
+      showToast(t('"{name}" is already a category.', { name }));
+      return;
+    }
+    setBusy(true);
+    const ok = await renameCategory(c.id, name, courses.filter((x) => x.category === c.name).map((x) => x.id));
+    setBusy(false);
+    if (ok !== false) setEditing(null);
   };
   const saveSi = (c, value) => {
     const nameSi = value.trim();
@@ -324,7 +338,15 @@ export function Categories() {
                   <input type="file" accept="image/*" disabled={changing !== null} onChange={(e) => changePicture(c, e.target.files[0])} aria-label={t('Picture for {name}', { name: c.name })} />
                 </label>
                 <span className="cat-list__name">
-                  <b>{c.name}</b>
+                  {editing === c.id ? (
+                    <form className="cat-list__edit" onSubmit={(e) => saveName(e, c)}>
+                      <input name="name" required maxLength={60} defaultValue={c.name} autoFocus aria-label={t('Category name')} onKeyDown={(e) => e.key === 'Escape' && setEditing(null)} />
+                      <button className="btn" disabled={busy}>{t(busy ? 'Saving...' : 'Save changes')}</button>
+                      <button type="button" className="btn alt cat-list__cancel" disabled={busy} onClick={() => setEditing(null)}>{t('Cancel')}</button>
+                    </form>
+                  ) : (
+                    <b>{c.name}</b>
+                  )}
                   <small>{n === 0 ? t('No courses yet') : n === 1 ? t('1 course') : t('{n} courses', { n })}</small>
                   {!c.image && <small className="cat-list__warn">{t('No picture yet')}</small>}
                 </span>
@@ -332,6 +354,9 @@ export function Categories() {
                   <span className="vh">{t('Sinhala name for {name}', { name: c.name })}</span>
                   <input lang="si" maxLength={60} defaultValue={c.nameSi} placeholder={t('Sinhala name (optional)')} onBlur={(e) => saveSi(c, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
                 </label>
+                <button className="btn alt cat-list__editbtn" disabled={editing !== null} onClick={() => setEditing(c.id)}>
+                  <Icon name="edit" />{t('Edit')}
+                </button>
                 <button
                   className="btn alt yt__del"
                   disabled={n > 0}

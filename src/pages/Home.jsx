@@ -4,7 +4,6 @@ import Icon from '../components/Icon.jsx';
 import WhatsAppButton from '../components/WhatsAppButton.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import { useLang } from '../i18n/LangContext.jsx';
-import { smallImage } from '../lib/cloudinary.js';
 
 const perks = [
   { icon: 'check', title: 'Secure access', text: 'Your data is safe with us' },
@@ -23,13 +22,13 @@ export default function Home() {
   const { categories } = useApp();
   const si = lang === 'si';
 
-  // The Fiverr and Trading sections open their category page (Admin -> Categories) and show its
-  // picture once the admin has added one.
+  // The Fiverr and Trading sections open their category page (Admin -> Categories). Their
+  // pictures stay the site's own: category pictures are only used on the Courses page.
   const track = (word, photo) => {
     const category = categories.find((c) => c.name.toLowerCase().includes(word));
     return {
       to: category ? `/courses/${category.id}` : '/courses',
-      image: category?.image ? smallImage(category.image, 960) : `/img/${photo}`,
+      image: `/img/${photo}`,
     };
   };
   const fiverr = track('fiverr', 'photo-study.webp');

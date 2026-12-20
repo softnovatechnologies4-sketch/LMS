@@ -242,6 +242,13 @@ export async function setCategoryImage(id, file) {
   await updateDoc(doc(db, 'categories', id), { image: up.url });
 }
 export const updateCategory = (id, fields) => updateDoc(doc(db, 'categories', id), fields);
+// Renames a category and moves its courses (courseIds) to the new name in one go.
+export async function renameCategory(id, name, courseIds) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'categories', id), { name });
+  courseIds.forEach((courseId) => batch.update(doc(db, 'courses', courseId), { category: name }));
+  await batch.commit();
+}
 export const deleteCategory = (id) => deleteDoc(doc(db, 'categories', id));
 
 // ---------- watching ----------

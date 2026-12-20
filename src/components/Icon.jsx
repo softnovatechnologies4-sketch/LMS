@@ -256,6 +256,11 @@ const paths = {
       <path d="M12 4 .5 9 12 14.5 23.5 9zM5 12.500V17c2 2 4.5 2.8 7 2.800s5-.8 7-2.800v-4.500L12 16zM1.5 10.500h1.400V17l1 2.500H.5l1-2.500z" />
     </>
   ),
+  edit: (
+    <>
+      <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4" />
+    </>
+  ),
   plus: (
     <>
       <circle cx="12" cy="12" r="11" />
