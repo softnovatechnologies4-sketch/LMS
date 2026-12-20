@@ -334,7 +334,7 @@ export function CourseDrawer({ course }) {
 // and to students with access. Students continue where they stopped, and their progress is saved.
 export function VideoModal({ course }) {
   const { t } = useLang();
-  const { getVideo, saveProgress, countView, student, user, openDrawer } = useApp();
+  const { getVideo, saveProgress, countView, student, user, openDrawer, isAdmin } = useApp();
   // The watermark shows the student's phone and address, so both are needed to watch.
   const missing = student && !(student.phone?.trim() && student.address?.trim());
   const [state, setState] = useState({ status: course.hasVideo ? 'loading' : 'none' });
@@ -362,7 +362,7 @@ export function VideoModal({ course }) {
             timer = setTimeout(ask, 15000);
           }
         })
-        .catch((error) => live && setState({ status: error.status === 403 ? 'locked' : 'failed' }));
+        .catch((error) => live && setState({ status: error.status === 403 ? 'locked' : 'failed', reason: `${error.status ?? ''} ${error.message}`.trim() }));
     ask();
     return () => {
       live = false;
@@ -433,6 +433,8 @@ export function VideoModal({ course }) {
               locked: 'You do not have access to this video.',
               failed: 'The video could not be loaded. Please try again later.',
             }[state.status])}
+            {/* Admins see why, e.g. "503 Video protection is not set up yet" */}
+            {isAdmin && state.reason && <small className="vm__why">{state.reason}</small>}
           </span>
         </div>
       )}

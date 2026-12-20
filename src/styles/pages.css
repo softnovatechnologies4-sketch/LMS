@@ -2954,3 +2954,11 @@ fieldset.dw__body:disabled {
 .a-values + .s-cta-wrap {
   margin-top: clamp(48px, 6vw, 80px);
 }
+
+/* Video pop-up: the technical reason, shown to admins only */
+.vm__why {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  opacity: 0.8;
+}
