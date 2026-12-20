@@ -68,19 +68,36 @@ async function videoLink(request, env) {
   return { url: null, ready: false };
 }
 
-// The burned-in mark: details in two corners and the name across the middle, half see-through.
+// How many places the mark visits. Each layer adds about 130 characters to the link, and
+// Cloudinary refuses links much over 4,000 characters, so 30 is the most that fits safely.
+const STOPS = 30;
+
+// The burned-in mark: name, phone, email and address in a half see-through box that jumps to
+// a new place 30 times over the video (every 2 minutes in an hour-long lesson, every 20 seconds
+// in a 10-minute one). Cloudinary cannot animate, so each place is its own layer shown for one
+// thirtieth of the video (so_/eo_ in percent). The text is set once, in the variable $w.
+// The box's width is set as a share of the video's width from its longest line, so the letters
+// are the same size at 360p and at 720p, for short and long details alike.
 export function watermark(person) {
   const clean = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-  const name = clean(person.name, 60);
+  const name = clean(person.name, 35);
   const phone = clean(person.phone, 20);
-  const lines = [[name, phone].filter(Boolean).join(' · '), clean(person.email, 80), clean(person.address, 80)].filter(Boolean);
-  const box = cloudinaryText(lines.join('\n'));
-  const middle = cloudinaryText([name, phone].filter(Boolean).join(' · ') || 'Everything Practically');
-  return [
-    `l_text:Arial_24_bold:${box},co_rgb:FFFFFF,b_rgb:00000059,o_60/fl_layer_apply,g_north_west,x_24,y_24`,
-    `l_text:Arial_24_bold:${box},co_rgb:FFFFFF,b_rgb:00000059,o_60/fl_layer_apply,g_south_east,x_24,y_80`,
-    `l_text:Arial_40_bold:${middle},co_rgb:FFFFFF,o_25/a_-20/fl_layer_apply,g_center`,
-  ].join('/');
+  const lines = [[name, phone].filter(Boolean).join(' · '), clean(person.email, 45), clean(person.address, 45)].filter(Boolean);
+  const text = cloudinaryText(lines.join('\n') || 'Everything Practically');
+  const longest = Math.max(...lines.map((line) => line.length), 20);
+  const width = Math.min(0.55, Math.max(0.22, longest * 0.0095)); // about 22 px letters at 1280 wide
+  const room = 0.94 - width; // so the box never runs off the right edge
+  const layers = [];
+  for (let i = 0; i < STOPS; i++) {
+    // Steps of 7 through a 6 x 5 grid, so each place is far from the one before it.
+    const cell = (i * 7) % STOPS;
+    const x = (0.03 + ((cell % 6) / 5) * room).toFixed(2);
+    const y = (0.04 + Math.floor(cell / 6) * 0.165).toFixed(2); // 0.04 .. 0.70 of the height
+    const from = +((i * 100) / STOPS).toFixed(1);
+    const to = +(((i + 1) * 100) / STOPS).toFixed(1);
+    layers.push(`l_text:Arial_60_bold:$(w),co_white,b_rgb:00000059,o_60,w_${width.toFixed(2)},fl_relative/fl_layer_apply,g_north_west,x_${x},y_${y},so_${from}p,eo_${to}p`);
+  }
+  return [`$w_!${text}!`, ...layers].join('/');
 }
 
 // Text inside a Cloudinary URL: escaped once, and commas and slashes twice (Cloudinary's rule).

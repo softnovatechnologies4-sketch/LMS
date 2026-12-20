@@ -1729,16 +1729,6 @@
 :where([data-theme='dark']) .vm__stage video {
   background: #000;
 }
-:where([data-theme='dark']) .vm__full {
-  border: 0;
-  border-radius: 8px;
-  color: #fff;
-  background: #04110acc;
-}
-:where([data-theme='dark']) .vm__full:hover,
-:where([data-theme='dark']) .vm__full:focus-visible {
-  background: #0b7a3e;
-}
 :where([data-theme='dark']) .vm__none span {
   border-radius: 99px;
   color: #fff;

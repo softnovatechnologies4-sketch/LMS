@@ -7,7 +7,6 @@ import { checkFile, MAX_IMAGE_MB, MAX_SOURCE_GB } from '../lib/cloudinary.js';
 import Icon from './Icon.jsx';
 import { PaymentDrawer } from './payments.jsx';
 import { RequestDrawer } from './requests.jsx';
-import ProtectedVideo from './Watermark.jsx';
 import ProfileDrawer from './ProfileDrawer.jsx';
 
 // Log in with email and password, or ask for a password reset email.
@@ -334,7 +333,7 @@ export function CourseDrawer({ course }) {
 // and to students with access. Students continue where they stopped, and their progress is saved.
 export function VideoModal({ course }) {
   const { t } = useLang();
-  const { getVideo, saveProgress, countView, student, user, openDrawer, isAdmin } = useApp();
+  const { getVideo, saveProgress, countView, student, openDrawer, isAdmin } = useApp();
   // The watermark shows the student's phone and address, so both are needed to watch.
   const missing = student && !(student.phone?.trim() && student.address?.trim());
   const [state, setState] = useState({ status: course.hasVideo ? 'loading' : 'none' });
@@ -404,7 +403,7 @@ export function VideoModal({ course }) {
           </span>
         </div>
       ) : state.status === 'ready' ? (
-        <ProtectedVideo viewer={user} videoRef={player}>
+        <div className="vm__stage" onContextMenu={(e) => e.preventDefault()}>
         <video
           ref={keepPlayer}
           src={state.url}
@@ -412,7 +411,7 @@ export function VideoModal({ course }) {
           controls
           autoPlay
           playsInline
-          controlsList="nodownload nofullscreen noremoteplayback"
+          controlsList="nodownload noremoteplayback"
           disablePictureInPicture
           disableRemotePlayback
           onContextMenu={(e) => e.preventDefault()}
@@ -422,7 +421,7 @@ export function VideoModal({ course }) {
           onPause={() => report(true)}
           onEnded={() => report(true)}
         />
-        </ProtectedVideo>
+        </div>
       ) : (
         <div className="vm__none" style={{ backgroundImage: `url(${poster})` }}>
           <span>
