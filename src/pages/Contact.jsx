@@ -4,6 +4,7 @@ import SocialLinks from '../components/SocialLinks.jsx';
 import { FaqModal } from '../components/modals.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import { useLang } from '../i18n/LangContext.jsx';
+import EmailLink from '../components/EmailLink.jsx';
 
 const empty = { name: '', email: '', subject: '', message: '' };
 
@@ -102,7 +103,7 @@ export default function Contact() {
               <p>{t("Questions, ideas or feedback? We'd love to hear from you.")}</p>
               <ul className="k-list">
                 <li><Icon name="pin" /><span><b>{t('Visit us')}</b>{t('123 Learning Street, Colombo, Sri Lanka')}</span></li>
-                <li><Icon name="mail" /><span><b>{t('Email us')}</b><a href="mailto:everythingpractically2024@gmail.com">everythingpractically2024<wbr />@gmail.com</a></span></li>
+                <li><Icon name="mail" /><span><b>{t('Email us')}</b><EmailLink /></span></li>
                 <li><Icon name="phone" /><span><b>{t('Call us')}</b><a href="tel:+94721752918">072 175 2918</a> / <a href="tel:+94781169557">078 116 9557</a></span></li>
               </ul>
               <SocialLinks />
