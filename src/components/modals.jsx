@@ -8,6 +8,7 @@ import Icon from './Icon.jsx';
 import { PaymentDrawer } from './payments.jsx';
 import { RequestDrawer } from './requests.jsx';
 import ProtectedVideo from './Watermark.jsx';
+import ProfileDrawer from './ProfileDrawer.jsx';
 
 // Log in with email and password, or ask for a password reset email.
 export function LoginModal() {
@@ -333,7 +334,9 @@ export function CourseDrawer({ course }) {
 // and to students with access. Students continue where they stopped, and their progress is saved.
 export function VideoModal({ course }) {
   const { t } = useLang();
-  const { getVideo, saveProgress, countView, student, user } = useApp();
+  const { getVideo, saveProgress, countView, student, user, openDrawer } = useApp();
+  // The watermark shows the student's phone and address, so both are needed to watch.
+  const missing = student && !(student.phone?.trim() && student.address?.trim());
   const [state, setState] = useState({ status: course.hasVideo ? 'loading' : 'none' });
   // The element stays here after the pop-up closes, so the last position can still be saved.
   const player = useRef(null);
@@ -376,7 +379,14 @@ export function VideoModal({ course }) {
   const poster = courseImage(course);
   return (
     <div className="vm">
-      {state.status === 'ready' ? (
+      {state.status === 'ready' && missing ? (
+        <div className="vm__none" style={{ backgroundImage: `url(${poster})` }}>
+          <span>
+            {t('Add your phone number and address to your profile to watch this video.')}
+            <button type="button" className="btn vm__need" onClick={() => openDrawer(<ProfileDrawer />)}>{t('Edit profile')}</button>
+          </span>
+        </div>
+      ) : state.status === 'ready' ? (
         <ProtectedVideo viewer={user} videoRef={player}>
         <video
           ref={keepPlayer}

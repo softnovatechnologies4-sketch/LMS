@@ -171,14 +171,52 @@ async function encodeWithWebCodecs(mb, input, hasSound, plan, fit, onProgress, r
 // ---------- 2. ffmpeg (WebAssembly) ----------
 
 let ffmpegPromise = null;
-async function loadFfmpeg() {
+let downloadProgress = null; // set while the ffmpeg tool is downloading
+
+// Downloads a file to a blob: URL. Gives up if no data arrives for a minute.
+async function download(url, type, onBytes) {
+  const stop = new AbortController();
+  let timer;
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => stop.abort(), 60_000);
+  };
+  wait();
+  try {
+    const response = await fetch(url, { signal: stop.signal });
+    if (!response.ok) throw new Error(`download ${response.status}`);
+    const reader = response.body.getReader();
+    const parts = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      onBytes?.(value.byteLength);
+      wait();
+    }
+    return URL.createObjectURL(new Blob(parts, { type }));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The ffmpeg tool (about 32 MB) comes from a CDN the first time; the browser keeps a copy.
+async function loadFfmpeg(onProgress) {
+  downloadProgress = onProgress;
   ffmpegPromise ??= (async () => {
-    const [{ FFmpeg }, { toBlobURL }] = await Promise.all([import('@ffmpeg/ffmpeg'), import('@ffmpeg/util')]);
+    const { FFmpeg } = await import('@ffmpeg/ffmpeg');
     const ffmpeg = new FFmpeg();
-    await ffmpeg.load({
-      coreURL: await toBlobURL(`${FFMPEG_CORE}/ffmpeg-core.js`, 'text/javascript'),
-      wasmURL: await toBlobURL(`${FFMPEG_CORE}/ffmpeg-core.wasm`, 'application/wasm'),
-    });
+    const total = 32_200_000;
+    let got = 0;
+    const count = (n) => {
+      got += n;
+      downloadProgress?.(Math.min(99, Math.round((got / total) * 100)));
+    };
+    const [coreURL, wasmURL] = await Promise.all([
+      download(`${FFMPEG_CORE}/ffmpeg-core.js`, 'text/javascript', count),
+      download(`${FFMPEG_CORE}/ffmpeg-core.wasm`, 'application/wasm', count),
+    ]);
+    await ffmpeg.load({ coreURL, wasmURL });
     return ffmpeg;
   })();
   try {
@@ -186,12 +224,14 @@ async function loadFfmpeg() {
   } catch (error) {
     ffmpegPromise = null;
     throw error;
+  } finally {
+    downloadProgress = null;
   }
 }
 
 // Runs ffmpeg with the file mounted read-only (it is read in pieces, not copied into memory).
-async function withMounted(file, work) {
-  const ffmpeg = await loadFfmpeg();
+async function withMounted(file, work, onProgress) {
+  const ffmpeg = await loadFfmpeg(onProgress);
   const dir = `/in${Date.now()}`;
   const ext = (file.name.match(/\.[a-z0-9]{1,5}$/i)?.[0] ?? '.mp4').toLowerCase();
   const source = new File([file], `source${ext}`, { type: file.type });
@@ -245,7 +285,7 @@ async function encodeWithFfmpeg(file, plan, onProgress) {
         '-map', '0:v:0', '-map', '0:a:0?',
         '-vf', `${scale},format=yuv420p`,
         ...(plan.fast ? ['-r', '30'] : []),
-        '-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high',
+        '-c:v', 'libx264', '-preset', 'ultrafast', '-profile:v', 'high',
         '-b:v', `${rate}k`, '-maxrate', `${rate}k`, '-bufsize', `${rate * 2}k`,
         ...(plan.soundRate ? ['-c:a', 'aac', '-b:a', `${Math.round(plan.soundRate / 1000)}k`, '-ac', '2'] : ['-an']),
         '-movflags', '+faststart',
@@ -259,5 +299,5 @@ async function encodeWithFfmpeg(file, plan, onProgress) {
       ffmpeg.off('log', listen);
       await ffmpeg.deleteFile(out).catch(() => {});
     }
-  });
+  }, onProgress);
 }

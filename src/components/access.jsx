@@ -109,7 +109,7 @@ export function AddStudentDrawer() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setBusy(true);
-    const ok = await addStudent({ name: form.get('name').trim(), email: form.get('email').trim(), phone: form.get('phone').trim(), access: ids });
+    const ok = await addStudent({ name: form.get('name').trim(), email: form.get('email').trim(), phone: form.get('phone').trim(), address: form.get('address').trim(), access: ids });
     if (ok) closeModal();
     else setBusy(false);
   };
@@ -125,7 +125,8 @@ export function AddStudentDrawer() {
           <h3><i>1</i>{t('Student details')}</h3>
           <label>{t('Full name')}<input name="name" required autoComplete="off" /></label>
           <label>{t('Email address')}<input name="email" type="email" required autoComplete="off" /></label>
-          <label>{t('Phone number')}<input name="phone" type="tel" pattern="[+0-9 ]{9,15}" autoComplete="off" /></label>
+          <label>{t('Phone number')}<input name="phone" type="tel" required pattern="[+0-9 ]{9,15}" placeholder="07X XXX XXXX" autoComplete="off" /></label>
+          <label>{t('Address')}<textarea name="address" required rows={2} maxLength={300} placeholder={t('House no., street, town')} autoComplete="off" /></label>
           <p className="dw__note">{t('The student gets an email with a link to choose their password.')}</p>
         </section>
         <section className="dw__step">

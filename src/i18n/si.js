@@ -451,6 +451,7 @@ const si = {
   'Add your first course with Add Course.': 'පාඨමාලාවක් එක් කරන්න බොත්තමෙන් ඔබේ පළමු පාඨමාලාව එක් කරන්න.',
   'Open Courses, then search by keyword or pick a category.': 'පාඨමාලා විවෘත කර, මූල පදයකින් සොයන්න හෝ කාණ්ඩයක් තෝරන්න.',
   'Search by topic or skill, then pick a category to find the right fit.': 'මාතෘකාව හෝ කුසලතාව අනුව සොයා, ඔබට ගැළපෙන කාණ්ඩය තෝරන්න.',
+  'Add your phone number and address to your profile to watch this video.': 'මෙම වීඩියෝව නැරඹීමට ඔබේ profile එකට දුරකථන අංකය සහ ලිපිනය එක් කරන්න.',
   'We post tutes and study materials to your home, so please give your full address.': 'අපි ටියුට් සහ අධ්‍යයන ද්‍රව්‍ය ඔබේ නිවසට තැපැල් කරන නිසා, කරුණාකර ඔබේ සම්පූර්ණ ලිපිනය දෙන්න.',
   'Coming soon': 'ළඟදීම',
   'View courses': 'පාඨමාලා බලන්න',

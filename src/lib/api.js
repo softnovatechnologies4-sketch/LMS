@@ -109,13 +109,13 @@ export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
 export const updateProfile = (uid, { name, phone, address, nic }) => updateDoc(users(uid), { name, phone, address, nic });
 
 // Admin: make an account for a student. They get an email to choose their own password.
-export async function addStudent({ name, email, phone, access }, courses) {
+export async function addStudent({ name, email, phone, address, access }, courses) {
   const helper = getHelperAuth();
   const { user } = await createUserWithEmailAndPassword(helper, email, `${crypto.randomUUID()}Aa1!`);
   await signOut(helper);
   const batch = writeBatch(db);
   batch.set(users(user.uid), {
-    name, email: user.email, phone, address: '', nic: '', role: 'student',
+    name, email: user.email, phone, address, nic: '', role: 'student',
     access, progress: {}, position: {}, createdAt: now(),
   });
   const student = { id: user.uid, name, access: [] };

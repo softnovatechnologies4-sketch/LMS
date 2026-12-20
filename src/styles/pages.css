@@ -2942,3 +2942,15 @@ fieldset.dw__body:disabled {
   .cat-list .cat-list__editbtn { grid-area: edit; }
   .cat-list .yt__del { grid-area: del; }
 }
+
+/* Video pop-up: asks for the phone and address before playing */
+.vm__none span .vm__need {
+  display: flex;
+  width: max-content;
+  margin: 12px auto 0;
+}
+
+/* About: the join banner follows the mission/vision band now that the numbers are gone */
+.a-values + .s-cta-wrap {
+  margin-top: clamp(48px, 6vw, 80px);
+}

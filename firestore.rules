@@ -17,6 +17,9 @@ service cloud.firestore {
     function onlyKeys(keys) { return incoming().keys().hasOnly(keys) && incoming().keys().hasAll(keys); }
     function changesOnly(keys) { return incoming().diff(resource.data).affectedKeys().hasOnly(keys); }
     function text(value, max) { return value is string && value.size() <= max; }
+    // Phone and address are shown on the video watermark and used for posting tutes.
+    function filled(value, max) { return text(value, max) && value.trim().size() > 0; }
+    function contactFilled() { return filled(incoming().phone, 20) && filled(incoming().address, 300); }
     function stampedNow() { return incoming().createdAt == request.time; }
     // The student's own record, written by them, for a course that exists.
     function ownNewItem() {
@@ -31,13 +34,13 @@ service cloud.firestore {
     // details and progress, but never their role or course access. Admins can do anything.
     match /users/{uid} {
       allow read: if isMe(uid) || isAdmin();
-      allow create: if isAdmin() || (
+      allow create: if (isAdmin() && contactFilled()) || (
         isMe(uid)
         && onlyKeys(['name', 'email', 'phone', 'address', 'nic', 'role', 'access', 'progress', 'position', 'createdAt'])
         && incoming().role == 'student'
         && incoming().access.size() == 0
         && incoming().email == request.auth.token.email
-        && text(incoming().name, 100) && text(incoming().phone, 20) && text(incoming().address, 300)
+        && text(incoming().name, 100) && contactFilled()
         && stampedNow()
       );
       allow update: if isAdmin() || (
@@ -45,6 +48,8 @@ service cloud.firestore {
         && changesOnly(['name', 'phone', 'address', 'nic', 'progress', 'position'])
         && text(incoming().name, 100) && text(incoming().phone, 20)
         && text(incoming().address, 300) && text(incoming().nic, 12)
+        // Once given, the phone and address cannot be emptied again.
+        && (!incoming().diff(resource.data).affectedKeys().hasAny(['phone', 'address']) || contactFilled())
       );
       allow delete: if isAdmin();
     }

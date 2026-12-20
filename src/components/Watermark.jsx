@@ -151,11 +151,11 @@ function useStageOnly(stageRef, videoRef) {
   return { full, canFull, toggle };
 }
 
-// A video with the viewer's name, email and address moving over it.
+// A video with the viewer's name, email, phone and address moving over it.
 export default function ProtectedVideo({ viewer, videoRef, children }) {
   const { t } = useLang();
   const stageRef = useRef(null);
-  const lines = [viewer?.name, viewer?.email, viewer?.address?.replace(/\s*\n\s*/g, ', ')]
+  const lines = [viewer?.name, viewer?.email, viewer?.phone, viewer?.address?.replace(/\s*\n\s*/g, ', ')]
     .map((line) => (line || '').trim())
     .filter(Boolean);
   useWatermark(stageRef, videoRef, lines);

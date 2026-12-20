@@ -1,7 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import CtaBand from '../components/CtaBand.jsx';
 import Icon from '../components/Icon.jsx';
-import Stats from '../components/Stats.jsx';
 import { useLang } from '../i18n/LangContext.jsx';
 
 const reasons = [
@@ -68,12 +67,6 @@ export default function About() {
             <h2>{t('Our vision')}</h2>
             <p>{t('To create a community of skilled, confident, and independent learners who can explore new opportunities in the digital world.')}</p>
           </article>
-        </div>
-      </section>
-
-      <section className="a-numbers">
-        <div className="s-wrap">
-          <Stats />
         </div>
       </section>
 
