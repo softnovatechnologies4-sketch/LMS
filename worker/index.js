@@ -10,7 +10,7 @@
 // Firebase sign-in, so firestore.rules apply exactly as in the browser.
 //
 // Settings (Cloudflare -> Workers -> lms -> Settings -> Variables and Secrets):
-//   CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET  secrets, from Cloudinary -> Settings -> API Keys
+//   CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET  secrets, from Cloudinary -> Settings -> API Keys.
 //   CLOUDINARY_CLOUD_NAME, FIREBASE_PROJECT_ID set in wrangler.jsonc
 
 class HttpError extends Error {
