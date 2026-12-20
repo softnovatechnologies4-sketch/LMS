@@ -1,11 +1,21 @@
-// Cloudflare Workers settings for the site (static files only, no server code).
+// Cloudflare Workers settings for the site.
 // "name" must match the Worker's name in the Cloudflare dashboard (lms.<account>.workers.dev).
 {
   "name": "lms",
+  "main": "worker/index.js",
   "compatibility_date": "2025-09-01",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     // Pages like /dashboard or /admin/students load index.html, and React shows the right page.
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    // Only /api/... runs the Worker code (worker/index.js); everything else is a file from dist/.
+    "run_worker_first": ["/api/*"]
+  },
+  // Public settings for worker/index.js. The Cloudinary API key and secret are secrets: add them
+  // in Cloudflare -> Workers -> lms -> Settings -> Variables and Secrets (type Secret).
+  "vars": {
+    "CLOUDINARY_CLOUD_NAME": "suxbzohp",
+    "FIREBASE_PROJECT_ID": "lms-48367"
   }
 }

@@ -344,14 +344,31 @@ export function VideoModal({ course }) {
   const lastSave = useRef(Date.now());
   const counted = useRef(false);
 
+  // The first time a student opens a video, Cloudinary makes their own copy with their details
+  // burned in. Long videos take a while, so it asks again every 15 seconds until it is ready.
   useEffect(() => {
-    if (!course.hasVideo) return undefined;
+    // Without a phone and address there is nothing to burn in, so the copy is not asked for yet.
+    if (!course.hasVideo || missing) return undefined;
     let live = true;
-    getVideo(course.id)
-      .then((video) => live && setState(video ? { status: 'ready', url: video.url } : { status: 'none' }))
-      .catch(() => live && setState({ status: 'locked' }));
-    return () => { live = false; };
-  }, [course.id, course.hasVideo, getVideo]);
+    let timer;
+    const ask = () =>
+      getVideo(course.id)
+        .then((video) => {
+          if (!live) return;
+          if (!video) setState({ status: 'none' });
+          else if (video.ready) setState({ status: 'ready', url: video.url });
+          else {
+            setState({ status: 'preparing' });
+            timer = setTimeout(ask, 15000);
+          }
+        })
+        .catch((error) => live && setState({ status: error.status === 403 ? 'locked' : 'failed' }));
+    ask();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [course.id, course.hasVideo, missing, getVideo]);
 
   // Saves at most every 15 seconds while playing, and always on pause, end and close.
   const report = (force) => {
@@ -379,7 +396,7 @@ export function VideoModal({ course }) {
   const poster = courseImage(course);
   return (
     <div className="vm">
-      {state.status === 'ready' && missing ? (
+      {course.hasVideo && missing ? (
         <div className="vm__none" style={{ backgroundImage: `url(${poster})` }}>
           <span>
             {t('Add your phone number and address to your profile to watch this video.')}
@@ -408,7 +425,15 @@ export function VideoModal({ course }) {
         </ProtectedVideo>
       ) : (
         <div className="vm__none" style={{ backgroundImage: `url(${poster})` }}>
-          <span>{t({ loading: 'Loading video...', none: 'No video uploaded yet.', locked: 'You do not have access to this video.' }[state.status])}</span>
+          <span>
+            {t({
+              loading: 'Loading video...',
+              preparing: 'Preparing your copy of the video. The first time can take a few minutes. Keep this window open.',
+              none: 'No video uploaded yet.',
+              locked: 'You do not have access to this video.',
+              failed: 'The video could not be loaded. Please try again later.',
+            }[state.status])}
+          </span>
         </div>
       )}
       <h2>{t(course.title)}</h2>

@@ -1,0 +1,200 @@
+// Cloudflare Worker for the site. It serves the built pages (dist/) and two small APIs:
+//
+//   GET  /api/video?course=<id>       a video link with the student's name, phone, email and
+//                                     address burned into the picture, so a downloaded copy
+//                                     (IDM and the like) still shows who it belongs to.
+//   POST /api/protect-video {course}  admin only: makes a video private on Cloudinary, so it
+//                                     can only be watched through the signed links above.
+//
+// Who may watch is decided by Firestore itself: the Worker reads with the visitor's own
+// Firebase sign-in, so firestore.rules apply exactly as in the browser.
+//
+// Settings (Cloudflare -> Workers -> lms -> Settings -> Variables and Secrets):
+//   CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET  secrets, from Cloudinary -> Settings -> API Keys
+//   CLOUDINARY_CLOUD_NAME, FIREBASE_PROJECT_ID set in wrangler.jsonc
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+
+export default {
+  async fetch(request, env) {
+    const { pathname } = new URL(request.url);
+    if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    try {
+      if (pathname === '/api/video' && request.method === 'GET') return json(await videoLink(request, env));
+      if (pathname === '/api/protect-video' && request.method === 'POST') return json(await protectVideo(request, env));
+      throw new HttpError(404, 'Not found');
+    } catch (error) {
+      if (error instanceof HttpError) return json({ error: error.message }, error.status);
+      console.error(error);
+      return json({ error: 'Something went wrong' }, 500);
+    }
+  },
+};
+
+// ---------- the student's video link ----------
+
+async function videoLink(request, env) {
+  needSettings(env);
+  const { token, uid } = signIn(request, env);
+  const id = courseId(new URL(request.url).searchParams.get('course'));
+  const me = await readDoc(env, token, `users/${uid}`);
+  if (!me) throw new HttpError(403, 'No account');
+  // Only readable by admins and students whose access list has this course (firestore.rules).
+  const video = await readDoc(env, token, `courseVideos/${id}`);
+  if (!video?.publicId) throw new HttpError(404, 'No video');
+
+  const type = video.type === 'authenticated' ? 'authenticated' : 'upload';
+  const transformation = watermark(me);
+  const path = `${transformation}/${video.publicId}.mp4`;
+  const url = `https://res.cloudinary.com/${env.CLOUDINARY_CLOUD_NAME}/video/${type}/${await deliverySignature(path, env.CLOUDINARY_API_SECRET)}/${path}`;
+
+  // Cloudinary makes each student's copy the first time it is asked for. Long videos are made
+  // in the background; the player asks again until it is ready.
+  const head = await fetch(url, { method: 'HEAD' });
+  if (head.ok) return { url, ready: true };
+  if (head.status !== 423) {
+    await cloudinaryApi(env, 'explicit', { public_id: video.publicId, type, eager: `${transformation}/mp4`, eager_async: 'true' }).catch((error) => {
+      console.error('explicit failed', head.status, head.headers.get('x-cld-error'), error.message);
+    });
+  }
+  return { url: null, ready: false };
+}
+
+// The burned-in mark: details in two corners and the name across the middle, half see-through.
+export function watermark(person) {
+  const clean = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const name = clean(person.name, 60);
+  const phone = clean(person.phone, 20);
+  const lines = [[name, phone].filter(Boolean).join(' · '), clean(person.email, 80), clean(person.address, 80)].filter(Boolean);
+  const box = cloudinaryText(lines.join('\n'));
+  const middle = cloudinaryText([name, phone].filter(Boolean).join(' · ') || 'Everything Practically');
+  return [
+    `l_text:Arial_24_bold:${box},co_rgb:FFFFFF,b_rgb:00000059,o_60/fl_layer_apply,g_north_west,x_24,y_24`,
+    `l_text:Arial_24_bold:${box},co_rgb:FFFFFF,b_rgb:00000059,o_60/fl_layer_apply,g_south_east,x_24,y_80`,
+    `l_text:Arial_40_bold:${middle},co_rgb:FFFFFF,o_25/a_-20/fl_layer_apply,g_center`,
+  ].join('/');
+}
+
+// Text inside a Cloudinary URL: escaped once, and commas and slashes twice (Cloudinary's rule).
+export function cloudinaryText(text) {
+  return encodeURIComponent(text)
+    .replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+    .replace(/%2C/g, '%252C')
+    .replace(/%2F/g, '%252F');
+}
+
+// The "s--xxxxxxxx--" part of a signed delivery link.
+export async function deliverySignature(path, secret) {
+  const hash = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(path + secret));
+  const base64 = btoa(String.fromCharCode(...new Uint8Array(hash))).replace(/\+/g, '-').replace(/\//g, '_');
+  return `s--${base64.slice(0, 8)}--`;
+}
+
+// ---------- the admin's "protect" button ----------
+
+async function protectVideo(request, env) {
+  needSettings(env);
+  const { token, uid } = signIn(request, env);
+  const body = await request.json().catch(() => ({}));
+  const id = courseId(body.course);
+  const me = await readDoc(env, token, `users/${uid}`);
+  if (me?.role !== 'admin') throw new HttpError(403, 'Admins only');
+  const video = await readDoc(env, token, `courseVideos/${id}`);
+  if (!video?.publicId) throw new HttpError(404, 'No video');
+  if (video.type === 'authenticated') return { protected: true, changed: false };
+
+  // Same name, but private: the old public link stops working.
+  await cloudinaryApi(env, 'rename', {
+    from_public_id: video.publicId,
+    to_public_id: video.publicId,
+    type: 'upload',
+    to_type: 'authenticated',
+    invalidate: 'true',
+  });
+  await writeFields(env, token, `courseVideos/${id}`, { type: 'authenticated', url: '' });
+  return { protected: true, changed: true };
+}
+
+// ---------- helpers ----------
+
+function needSettings(env) {
+  if (!env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET || !env.CLOUDINARY_CLOUD_NAME || !env.FIREBASE_PROJECT_ID) {
+    throw new HttpError(503, 'Video protection is not set up yet');
+  }
+}
+
+const courseId = (value) => {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(value)) throw new HttpError(400, 'Bad course');
+  return value;
+};
+
+// The Firebase sign-in from the Authorization header. Its signature is checked by Firestore on
+// every read below, so a forged token gets nowhere; here we only take the user id from it.
+function signIn(request, env) {
+  const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const part = token.split('.')[1];
+  if (!part) throw new HttpError(401, 'Not signed in');
+  let claims;
+  try {
+    claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+  } catch {
+    throw new HttpError(401, 'Not signed in');
+  }
+  const fresh = claims.exp * 1000 > Date.now();
+  if (!fresh || claims.aud !== env.FIREBASE_PROJECT_ID || !claims.sub) throw new HttpError(401, 'Not signed in');
+  return { token, uid: claims.sub };
+}
+
+const docUrl = (env, path) => `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${path}`;
+
+async function readDoc(env, token, path) {
+  const response = await fetch(docUrl(env, path), { headers: { authorization: `Bearer ${token}` } });
+  if (response.status === 404) return null;
+  if (response.status === 401 || response.status === 403) throw new HttpError(403, 'No access');
+  if (!response.ok) throw new Error(`Firestore ${response.status}`);
+  return fromFields((await response.json()).fields ?? {});
+}
+
+async function writeFields(env, token, path, fields) {
+  const mask = Object.keys(fields).map((k) => `updateMask.fieldPaths=${k}`).join('&');
+  const response = await fetch(`${docUrl(env, path)}?${mask}`, {
+    method: 'PATCH',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, { stringValue: v }])) }),
+  });
+  if (!response.ok) throw new Error(`Firestore write ${response.status}`);
+}
+
+function fromValue(v) {
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('arrayValue' in v) return (v.arrayValue.values ?? []).map(fromValue);
+  if ('mapValue' in v) return fromFields(v.mapValue.fields ?? {});
+  return null;
+}
+const fromFields = (fields) => Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, fromValue(v)]));
+
+// A signed call to Cloudinary's upload API (rename, explicit).
+async function cloudinaryApi(env, action, params) {
+  const all = { ...params, timestamp: String(Math.floor(Date.now() / 1000)) };
+  const toSign = Object.keys(all).sort().map((k) => `${k}=${all[k]}`).join('&');
+  const hash = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(toSign + env.CLOUDINARY_API_SECRET));
+  const signature = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const form = new FormData();
+  Object.entries({ ...all, api_key: env.CLOUDINARY_API_KEY, signature }).forEach(([k, v]) => form.append(k, v));
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/video/${action}`, { method: 'POST', body: form });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(`Cloudinary ${action} ${response.status}: ${data.error?.message ?? ''}`);
+  return data;
+}

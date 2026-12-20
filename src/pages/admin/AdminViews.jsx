@@ -376,8 +376,32 @@ export function Categories() {
 
 export function Settings() {
   const { t } = useLang();
+  const { courses, protectVideo, showToast } = useApp();
+  const [busy, setBusy] = useState(false);
+  // Older videos were uploaded public. This makes each one private, once.
+  const protectAll = async () => {
+    setBusy(true);
+    let done = 0;
+    let failed = 0;
+    for (const c of courses.filter((x) => x.hasVideo)) {
+      try {
+        if ((await protectVideo(c.id)).changed) done += 1;
+      } catch (error) {
+        console.error('protect', c.id, error);
+        failed += 1;
+      }
+    }
+    setBusy(false);
+    showToast(failed ? t('{n} videos could not be protected. Check the Worker settings.', { n: failed }) : t('All videos are protected ({n} changed).', { n: done }));
+  };
   return (
     <Panel title={t('Settings')}>
+      <Row
+        icon="lock"
+        title={t('Protect videos')}
+        text={t('Makes every video private. Students then get their own copy with their name, phone, email and address in the picture, also when downloaded.')}
+        value={<button className="btn" disabled={busy} onClick={protectAll}>{t(busy ? 'Protecting...' : 'Protect videos')}</button>}
+      />
       <Row icon="cap" title={t('Platform name')} text={t('Shown in the header and footer')} value="Everything Practically" />
       <Row icon="mail" title={t('Support email')} text={t('Shown on the Contact page')} value="everythingpractically2024@gmail.com" />
       <Row icon="pin" title={t('Location')} text={t('Shown on the Contact page')} value={t('Colombo, Sri Lanka')} />

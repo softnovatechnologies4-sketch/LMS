@@ -5,7 +5,8 @@
 //                       progress {courseId: 0-100}, position {courseId: seconds}, createdAt
 //   courses/{id}        title, titleSi, description, descriptionSi, category, duration,
 //                       image (file in public/img) or thumb (Cloudinary link), hasVideo, enrolled, createdAt
-//   courseVideos/{id}   url, publicId. Kept apart so only students with access can read the link.
+//   courseVideos/{id}   url, publicId, type ('upload', or 'authenticated' once protected). Kept apart so
+//                       only students with access can read it. Students watch through /api/video (worker/).
 //   requests/{id}       studentId, courseId, courseTitle, name, address, email, nic, status, createdAt
 //   payments/{id}       studentId, studentName, courseId, courseTitle, slip {url,name,type}, amount, reference, status, createdAt
 //   events/{id}         type, studentId, studentName, courseId, courseTitle, createdAt
@@ -204,13 +205,35 @@ export async function saveCourse({ id, fields, thumbFile, videoFile, onProgress 
   }
   if (video) {
     const up = await uploadFile(video, { kind: 'video', folder: 'videos', onProgress: (p) => onProgress?.('video', p) });
-    await setDoc(doc(db, 'courseVideos', ref.id), { url: up.url, publicId: up.publicId });
+    await setDoc(doc(db, 'courseVideos', ref.id), { url: up.url, publicId: up.publicId, type: 'upload' });
     data.hasVideo = true;
   }
   if (id) await updateDoc(ref, data);
   else await setDoc(ref, { ...data, hasVideo: !!videoFile, enrolled: 0, createdAt: now() });
+  // Make the new video private, so it can only be watched with the student's details burned in.
+  if (video) {
+    try {
+      await protectVideo(ref.id);
+    } catch {
+      throw new UploadError('The course was saved, but its video is not protected yet. Go to Settings and press Protect videos.');
+    }
+  }
   return ref.id;
 }
+
+// Asks the site's Worker (worker/index.js) with the signed-in user's Firebase token.
+async function workerApi(path, options = {}) {
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) throw new Error('not signed in');
+  const response = await fetch(path, { ...options, headers: { ...options.headers, authorization: `Bearer ${token}` } });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error(data.error ?? `HTTP ${response.status}`), { status: response.status });
+  return data;
+}
+
+// Admin: makes one course's video private on Cloudinary (the old public link stops working).
+export const protectVideo = (courseId) =>
+  workerApi('/api/protect-video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ course: courseId }) });
 
 // The files stay in Cloudinary: delete them there too if you want the space back.
 export async function deleteCourse(id) {
@@ -218,10 +241,16 @@ export async function deleteCourse(id) {
   await deleteDoc(course(id));
 }
 
-// The video link, or null. Firestore refuses it to students without access.
+// The viewer's own copy of the video, with their details burned into the picture:
+// { url, ready }. ready is false while Cloudinary is still making it. null if there is no video.
+// Throws an error with status 403 for students without access.
 export async function getVideo(id) {
-  const snap = await getDoc(doc(db, 'courseVideos', id));
-  return snap.exists() ? snap.data() : null;
+  try {
+    return await workerApi(`/api/video?course=${encodeURIComponent(id)}`);
+  } catch (error) {
+    if (error.status === 404) return null;
+    throw error;
+  }
 }
 
 // ---------- categories ----------
