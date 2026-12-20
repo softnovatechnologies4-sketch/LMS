@@ -8,6 +8,7 @@ import { useLang } from '../../i18n/LangContext.jsx';
 const nav = [
   { to: '/admin', icon: 'home', label: 'Dashboard' },
   { to: '/admin/courses', icon: 'book', label: 'Courses' },
+  { to: '/admin/categories', icon: 'tag', label: 'Categories' },
   { to: '/admin/students', icon: 'users', label: 'Students' },
   { to: '/admin/analytics', icon: 'chart', label: 'Analytics' },
   { to: '/admin/messages', icon: 'chat', label: 'Messages' },

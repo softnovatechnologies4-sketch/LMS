@@ -2,20 +2,25 @@
 // Used for course thumbnails, course videos and payment slips.
 //
 // Cloudinary free plan limits (check your plan): images up to 10 MB, videos up to 100 MB each.
+// Videos of up to 6 GB can be picked: compress.js makes them fit 100 MB before upload.
 // Later, videos can move to Cloudflare R2: only uploadFile's video branch and getVideo in api.js change.
 
 const cloud = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
 const preset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
 
 export const MAX_IMAGE_MB = 10;
-export const MAX_VIDEO_MB = 100;
+export const MAX_VIDEO_MB = 100; // what Cloudinary takes
+export const MAX_SOURCE_GB = 6; // what the admin may pick (it is compressed first)
 
 export class UploadError extends Error {}
 
 // Returns null when the file is fine, or the English text of the problem.
 export function checkFile(file, kind) {
-  const limit = kind === 'video' ? MAX_VIDEO_MB : MAX_IMAGE_MB;
-  if (file.size > limit * 1024 * 1024) return kind === 'video' ? 'Video is too big. The limit is {n} MB.' : 'File is too big. The limit is {n} MB.';
+  if (kind === 'video') {
+    if (!file.type.startsWith('video/') && !/\.(mp4|m4v|mov|webm|mkv)$/i.test(file.name)) return 'Choose a video file.';
+    return file.size > MAX_SOURCE_GB * 1024 ** 3 ? 'Video is too big. The limit is {n} GB.' : null;
+  }
+  if (file.size > MAX_IMAGE_MB * 1024 * 1024) return 'File is too big. The limit is {n} MB.';
   return null;
 }
 

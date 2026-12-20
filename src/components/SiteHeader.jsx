@@ -42,13 +42,13 @@ export default function SiteHeader() {
           <div className="s-nav__auth">
             {user ? (
               <>
-                <button className="s-btn s-login" onClick={logout}>{t('Logout')}</button>
-                <Link className="s-btn s-btn--primary" to={dashboard}>{t(isAdmin ? 'Admin' : 'My dashboard')}</Link>
+                <button className="s-btn s-login" onClick={logout}><Icon name="logout" />{t('Logout')}</button>
+                <Link className="s-btn s-btn--primary" to={dashboard}><Icon name="home" />{t(isAdmin ? 'Admin' : 'My dashboard')}</Link>
               </>
             ) : (
               <>
-                <button className="s-btn s-login" onClick={login}>{t('Login')}</button>
-                <Link className="s-btn s-btn--primary" to="/register">{t('Sign up')}</Link>
+                <button className="s-btn s-login" onClick={login}><Icon name="login" />{t('Login')}</button>
+                <Link className="s-btn s-btn--primary" to="/register"><Icon name="userPlus" />{t('Sign up')}</Link>
               </>
             )}
           </div>
@@ -61,13 +61,13 @@ export default function SiteHeader() {
           <LangToggle />
           {user ? (
             <>
-              <button className="s-btn s-btn--sm s-login s-bar-auth" onClick={logout}>{t('Logout')}</button>
-              <Link className="s-btn s-btn--primary s-btn--sm s-bar-auth" to={dashboard}>{t(isAdmin ? 'Admin' : 'My dashboard')}</Link>
+              <button className="s-btn s-btn--sm s-login s-bar-auth" onClick={logout}><Icon name="logout" />{t('Logout')}</button>
+              <Link className="s-btn s-btn--primary s-btn--sm s-bar-auth" to={dashboard}><Icon name="home" />{t(isAdmin ? 'Admin' : 'My dashboard')}</Link>
             </>
           ) : (
             <>
-              <button className="s-btn s-btn--sm s-login s-bar-auth" onClick={login}>{t('Login')}</button>
-              <Link className="s-btn s-btn--primary s-btn--sm s-bar-auth" to="/register">{t('Sign up')}</Link>
+              <button className="s-btn s-btn--sm s-login s-bar-auth" onClick={login}><Icon name="login" />{t('Login')}</button>
+              <Link className="s-btn s-btn--primary s-btn--sm s-bar-auth" to="/register"><Icon name="userPlus" />{t('Sign up')}</Link>
             </>
           )}
           <button className="s-icon-btn s-menu-btn" aria-label={t(open ? 'Close menu' : 'Open menu')} aria-expanded={open} onClick={() => setOpen(!open)}>

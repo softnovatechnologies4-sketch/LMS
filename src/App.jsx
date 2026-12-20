@@ -43,6 +43,7 @@ export default function App() {
       <Route path="admin" element={<AdminLayout />}>
         <Route index element={<AdminHome />} />
         <Route path="courses" element={<Admin.AdminCourses />} />
+        <Route path="categories" element={<Admin.Categories />} />
         <Route path="students" element={<Admin.Students />} />
         <Route path="analytics" element={<Admin.Analytics />} />
         <Route path="messages" element={<Admin.Messages />} />

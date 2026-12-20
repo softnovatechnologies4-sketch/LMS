@@ -1,11 +1,10 @@
 import Icon from './Icon.jsx';
 
-// Put the links to your own pages here.
+// Everything Practically's own pages.
 const socials = [
-  ['youtube', 'YouTube', 'https://www.youtube.com'],
-  ['linkedin', 'LinkedIn', 'https://www.linkedin.com'],
-  ['facebook', 'Facebook', 'https://www.facebook.com'],
-  ['x', 'X', 'https://x.com'],
+  ['youtube', 'YouTube', 'https://www.youtube.com/@Practicallyeverything2024'],
+  ['instagram', 'Instagram', 'https://www.instagram.com/everything_practically'],
+  ['tiktok', 'TikTok', 'https://www.tiktok.com/@practicallyeveryt'],
 ];
 
 export default function SocialLinks() {

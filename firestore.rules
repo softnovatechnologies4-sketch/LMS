@@ -55,6 +55,16 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Course categories (Trading, Fiverr, ...): public; only admins change them.
+    match /categories/{id} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60;
+      allow delete: if isAdmin();
+    }
+
     // Video links: only for admins and students whose access list has this course.
     match /courseVideos/{id} {
       allow read: if isAdmin() || (signedIn() && id in me().access);

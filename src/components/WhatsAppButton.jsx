@@ -1,8 +1,7 @@
 import { useLang } from '../i18n/LangContext.jsx';
 
 // The WhatsApp number visitors chat with: country code first, digits only (no +, spaces or 0 at the start).
-// Change this to the real number.
-export const WHATSAPP_NUMBER = '94771234567';
+export const WHATSAPP_NUMBER = '94721752918';
 
 // A round WhatsApp button fixed to the bottom-right corner. It opens a chat with a first message
 // already typed in the visitor's language.

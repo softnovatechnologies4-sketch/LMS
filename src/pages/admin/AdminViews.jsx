@@ -5,7 +5,7 @@ import Icon from '../../components/Icon.jsx';
 import { AccessDrawer, AddStudentDrawer } from '../../components/access.jsx';
 import { ConfirmModal, CourseDrawer, VideoModal } from '../../components/modals.jsx';
 import { PayStatus, SlipModal, SlipThumb } from '../../components/payments.jsx';
-import { courseImage } from '../../data/courses.js';
+import { courseImage, starterCategories } from '../../data/courses.js';
 import { dateOf } from '../../lib/api.js';
 import { useApp } from '../../context/AppContext.jsx';
 import { useLang } from '../../i18n/LangContext.jsx';
@@ -14,15 +14,9 @@ import StatCards from './StatCards.jsx';
 
 export function AdminCourses() {
   const { query } = useOutletContext();
-  const { courses, coursesReady, openModal, openDrawer, deleteCourse, addSampleCourses } = useApp();
+  const { courses, coursesReady, openModal, openDrawer, deleteCourse } = useApp();
   const { t } = useLang();
-  const [adding, setAdding] = useState(false);
   const shown = courses.filter((c) => matches(query, c.title, c.category, t(c.title), t(c.category)));
-  const addSamples = async () => {
-    setAdding(true);
-    await addSampleCourses();
-    setAdding(false);
-  };
   const askDelete = (c) =>
     openModal(
       <ConfirmModal
@@ -43,10 +37,7 @@ export function AdminCourses() {
           <span><Icon name="book" /></span>
           <div>
             <b>{t('No courses yet')}</b>
-            <p>{t('Add your first course, or start with the 8 sample courses (pictures only, add their videos with Edit).')}</p>
-            <div className="mc-lock__acts">
-              <button className="btn" disabled={adding} onClick={addSamples}>{t(adding ? 'Saving...' : 'Add sample courses')}</button>
-            </div>
+            <p>{t('Add your first course with Add Course.')}</p>
           </div>
         </div>
       )}
@@ -219,12 +210,104 @@ export function Messages() {
   );
 }
 
+// Course categories: the list the Add Course panel, the Courses page filter and the footer use.
+export function Categories() {
+  const { categories, courses, addCategories, updateCategory, deleteCategory, openModal, showToast } = useApp();
+  const { t } = useLang();
+  const [busy, setBusy] = useState(false);
+  const used = (name) => courses.filter((c) => c.category === name).length;
+
+  const add = async (names) => {
+    setBusy(true);
+    const ok = await addCategories(names);
+    setBusy(false);
+    return ok;
+  };
+  const onAdd = async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const name = String(data.get('name')).trim();
+    const nameSi = String(data.get('nameSi')).trim();
+    if (!name) return;
+    if (categories.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+      showToast(t('"{name}" is already a category.', { name }));
+      return;
+    }
+    if (await add([{ name, nameSi }])) form.reset();
+  };
+  const saveSi = (c, value) => {
+    const nameSi = value.trim();
+    if (nameSi !== (c.nameSi ?? '')) updateCategory(c.id, { nameSi });
+  };
+  const askDelete = (c) =>
+    openModal(
+      <ConfirmModal
+        title={t('Delete "{title}"?', { title: t(c.name) })}
+        text={t('It is removed from the list. No course uses it.')}
+        action={t('Delete category')}
+        onConfirm={() => deleteCategory(c.id)}
+      />,
+    );
+
+  return (
+    <Panel title={t('Categories')}>
+      <p className="cat-intro">{t('Courses are grouped by these categories on the Courses page and in the footer. Pick one when you add a course.')}</p>
+      <form className="cat-add" onSubmit={onAdd}>
+        <label>{t('Category name')}<input name="name" required maxLength={60} placeholder={t('e.g. Trading')} /></label>
+        <label>{t('Sinhala name (optional)')}<input name="nameSi" lang="si" maxLength={60} placeholder="උදා: ට්‍රේඩිං" /></label>
+        <button className="btn" disabled={busy}><Icon name="plus" />{t('Add category')}</button>
+      </form>
+
+      {categories.length === 0 ? (
+        <div className="mc-lock">
+          <span><Icon name="tag" /></span>
+          <div>
+            <b>{t('No categories yet')}</b>
+            <p>{t('Add your own above, or start with Trading and Fiverr.')}</p>
+            <div className="mc-lock__acts">
+              <button className="btn" disabled={busy} onClick={() => add(starterCategories)}>{t('Add Trading and Fiverr')}</button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <ul className="cat-list">
+          {categories.map((c) => {
+            const n = used(c.name);
+            return (
+              <li key={c.id}>
+                <span className="ic"><Icon name="tag" /></span>
+                <span className="cat-list__name">
+                  <b>{c.name}</b>
+                  <small>{n ? t('{n} courses', { n }) : t('No courses yet')}</small>
+                </span>
+                <label className="cat-list__si">
+                  <span className="vh">{t('Sinhala name for {name}', { name: c.name })}</span>
+                  <input lang="si" maxLength={60} defaultValue={c.nameSi} placeholder={t('Sinhala name (optional)')} onBlur={(e) => saveSi(c, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+                </label>
+                <button
+                  className="btn alt yt__del"
+                  disabled={n > 0}
+                  title={n > 0 ? t('Move or delete its courses first.') : undefined}
+                  onClick={() => askDelete(c)}
+                >
+                  {t('Delete')}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
 export function Settings() {
   const { t } = useLang();
   return (
     <Panel title={t('Settings')}>
       <Row icon="cap" title={t('Platform name')} text={t('Shown in the header and footer')} value="Everything Practically" />
-      <Row icon="mail" title={t('Support email')} text={t('Shown on the Contact page')} value="support@deliciouslyinteractive.com" />
+      <Row icon="mail" title={t('Support email')} text={t('Shown on the Contact page')} value="everythingpractically2024@gmail.com" />
       <Row icon="pin" title={t('Location')} text={t('Shown on the Contact page')} value={t('Colombo, Sri Lanka')} />
     </Panel>
   );

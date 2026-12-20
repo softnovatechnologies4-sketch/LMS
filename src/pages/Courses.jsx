@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import CourseCard from '../components/CourseCard.jsx';
 import Icon from '../components/Icon.jsx';
 import { useApp } from '../context/AppContext.jsx';
@@ -8,11 +8,12 @@ import { useLang } from '../i18n/LangContext.jsx';
 
 // Courses page: a photo hero with search, then the filterable catalogue.
 export default function Courses() {
-  const { courses, coursesReady } = useApp();
+  const { courses, coursesReady, categories: managed } = useApp();
   const { t, lang } = useLang();
   const { state } = useLocation();
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('');
+  const [params] = useSearchParams();
+  const [category, setCategory] = useState(params.get('category') ?? '');
   const [level, setLevel] = useState('');
   const searchInput = useRef(null);
   const list = useRef(null);
@@ -23,7 +24,16 @@ export default function Courses() {
     searchInput.current.focus({ preventScroll: true });
   }, [state?.focusSearch]);
 
-  const categories = [...new Set(courses.map((c) => c.category))];
+  // A footer link like /courses?category=Trading picks that category and shows the list.
+  const linked = params.get('category');
+  useEffect(() => {
+    if (!linked) return;
+    setCategory(linked);
+    list.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [linked]);
+
+  // The admin's categories; until there are any, the ones the courses use.
+  const categories = managed.length ? managed.map((c) => c.name) : [...new Set(courses.map((c) => c.category))];
   const results = courses.filter(
     (c) =>
       (!category || c.category === category) &&

@@ -2382,10 +2382,19 @@ fieldset.dw__body:disabled {
   box-shadow: none;
 }
 /* Upload progress in the panel footer */
-.upl-list {
+.upl-list,
+.dw__foot .upl-list {
   display: grid;
+  grid-template-columns: 1fr;
   gap: 8px;
   margin-bottom: 12px;
+}
+.dw__foot .upl-list small {
+  margin: -2px 0 2px;
+}
+.dw__foot .upl {
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
 }
 .upl {
   display: grid;
@@ -2475,4 +2484,159 @@ fieldset.dw__body:disabled {
 }
 @media (prefers-reduced-motion: reduce) {
   .wa-fab { transition: none; }
+}
+
+/* =====================================================================
+   Desktop monitors (laptops to 27"): the dashboards keep readable text on
+   1200-1500px screens and grow a little on big ones; the public pages use
+   more of a wide screen instead of a narrow 1200px column.
+   ===================================================================== */
+@media (min-width: 1200px) {
+  .db {
+    --v: clamp(0.96px, calc(100cqw / 1440), 1.22px);
+  }
+}
+@media (min-width: 1600px) {
+  .s-wrap {
+    width: min(1360px, 100% - 96px);
+  }
+}
+@media (min-width: 1900px) {
+  .s-wrap {
+    width: min(1480px, 100% - 120px);
+  }
+}
+/* 1200-1439px: too narrow for the tall green card beside the stats, so it becomes a
+   banner under them (like on tablets) and the stat cards get the full width. */
+@media (min-width: 1200px) and (max-width: 1439px) {
+  #adm .ag {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #adm .promo {
+    min-height: 0;
+    padding: 26px 30px;
+    background:
+      linear-gradient(90deg, #06240f calc(100% - 200px), #06240f00 calc(100% - 100px)),
+      url(/img/promo.webp) 100% 100% / auto 135% no-repeat,
+      #06240f;
+  }
+  #adm .promo h2,
+  #adm .promo p {
+    max-width: 58%;
+  }
+  #adm .promo .btn {
+    align-self: flex-start;
+    margin: 16px 0 0;
+  }
+}
+
+/* Admin -> Categories: add form, then one row per category */
+.cat-intro {
+  margin: 0 0 16px;
+  color: #4f7462;
+  font-size: 14px;
+}
+.cat-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid #e2f3e7;
+  border-radius: 14px;
+  background: #f7fdf9;
+}
+.cat-add label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2c5a45;
+}
+.cat-add input,
+.cat-list__si input {
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #d5eddc;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  color: #10301f;
+}
+.cat-add input:focus,
+.cat-list__si input:focus {
+  outline: 2px solid #1db44a;
+  outline-offset: 1px;
+}
+.cat-add .btn {
+  height: 42px;
+  margin: 0;
+}
+.cat-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cat-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 220px) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid #e4f5e9;
+  border-radius: 12px;
+  background: #fff;
+}
+.cat-list .ic {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: #1a9c42;
+  background: #e8f8ed;
+  font-size: 18px;
+}
+.cat-list__name {
+  display: grid;
+  gap: 2px;
+}
+.cat-list__name b {
+  font-size: 15px;
+  color: #10301f;
+}
+.cat-list__name small {
+  font-size: 13px;
+  color: #5b7b69;
+}
+.cat-list .btn {
+  margin: 0;
+}
+.cat-list .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.up__err a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+@media (max-width: 700px) {
+  .cat-add {
+    grid-template-columns: 1fr;
+  }
+  .cat-list li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .cat-list__si {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .cat-list__si input {
+    width: 100%;
+  }
 }

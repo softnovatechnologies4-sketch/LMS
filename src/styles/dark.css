@@ -2006,3 +2006,10 @@
   outline: 3px solid #0b7a3e;
   outline-offset: 3px;
 }
+@media (min-width: 1200px) and (max-width: 1439px) {
+  :where([data-theme='dark']) #adm .promo {
+    background: linear-gradient(90deg, #06240f calc(100% - 200px), #06240f00 calc(100% - 100px)),
+      url(/img/promo.webp) 100% 100% / auto 135% no-repeat,
+      #06240f;
+  }
+}

@@ -118,6 +118,40 @@ const paths = {
       />
     </>
   ),
+  tag: (
+    <>
+      <path fillRule="evenodd" d="M2 3.500A1.500 1.500 0 0 1 3.500 2h7.300c.4 0 .8.2 1.100.4l9.600 9.600a1.500 1.500 0 0 1 0 2.100l-7.300 7.300a1.500 1.500 0 0 1-2.100 0L2.400 11.900A1.500 1.500 0 0 1 2 10.800zM7.500 5.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" />
+    </>
+  ),
+  login: (
+    <>
+      <g fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14 3h4.500A2.500 2.500 0 0 1 21 5.500v13a2.500 2.500 0 0 1-2.500 2.500H14" />
+        <path d="M3 12h11M10 8l4 4-4 4" />
+      </g>
+    </>
+  ),
+  userPlus: (
+    <>
+      <circle cx="9" cy="7.500" r="4.200" />
+      <path d="M1.500 20.500c0-4 3.400-6.800 7.500-6.800s7.500 2.800 7.500 6.800z" />
+      <path d="M19 7.500v6M16 10.500h6" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" />
+    </>
+  ),
+  instagram: (
+    <>
+      <g fill="none" stroke="currentColor" strokeWidth="2.2">
+        <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" />
+        <circle cx="12" cy="12" r="4.3" />
+      </g>
+      <circle cx="17.6" cy="6.4" r="1.4" />
+    </>
+  ),
+  tiktok: (
+    <>
+      <path d="M16.6 2h-3.4v13.3a2.9 2.9 0 1 1-2.9-2.9c.3 0 .6 0 .9.1V9a6.300 6.300 0 1 0 5.400 6.300V8.600a8 8 0 0 0 4.600 1.500V6.700A4.700 4.700 0 0 1 16.600 2z" />
+    </>
+  ),
   facebook: (
     <>
       <path d="M23 12a11 11 0 1 0-12.7 10.900v-7.700H7.500V12h2.800V9.600c0-2.8 1.6-4.3 4.2-4.3 1.2 0 2.4.2 2.4.2v2.700h-1.400c-1.3 0-1.8.8-1.8 1.700V12h3l-.5 3.200h-2.500v7.700A11 11 0 0 0 23 12z" />

@@ -21,10 +21,6 @@ export default function CourseCard({ course }) {
         <span className="s-course__level">{t(course.level)}</span>
         <h3>{t(course.title)}</h3>
         <p>{t(course.description)}</p>
-        <div className="s-course__meta">
-          {course.duration && <span><Icon name="playCircle" />{course.duration}</span>}
-          {course.enrolled > 0 ? <span><Icon name="users" />{t('{n} students', { n: course.enrolled })}</span> : <span>{t('New course')}</span>}
-        </div>
         <button className="s-course__cta" aria-label={t('View {title}', { title: t(course.title) })} onClick={open}>
           {t('View course')} <Icon name="arrow" />
         </button>

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useApp } from '../context/AppContext.jsx';
 import { useLang } from '../i18n/LangContext.jsx';
 import Brand from './Brand.jsx';
 import Icon from './Icon.jsx';
@@ -6,6 +7,7 @@ import SocialLinks from './SocialLinks.jsx';
 
 export default function Footer() {
   const { t } = useLang();
+  const { categories } = useApp();
   return (
     <footer className="s-footer">
       <div className="s-wrap">
@@ -24,15 +26,17 @@ export default function Footer() {
           </div>
           <div>
             <h3>{t('Learning')}</h3>
-            <Link to="/courses">{t('Programming')}</Link>
-            <Link to="/courses">{t('AI & Data Science')}</Link>
-            <Link to="/courses">{t('Design')}</Link>
-            <Link to="/courses">{t('Business')}</Link>
+            {/* The admin's categories (Admin -> Categories), each opening the filtered course list */}
+            {categories.slice(0, 6).map((c) => (
+              <Link key={c.id} to={`/courses?category=${encodeURIComponent(c.name)}`}>{t(c.name)}</Link>
+            ))}
+            <Link to="/courses">{t('All courses')}</Link>
           </div>
           <div>
             <h3>{t('Get in touch')}</h3>
-            <a href="mailto:support@deliciouslyinteractive.com"><Icon name="mail" />support@deliciouslyinteractive.com</a>
-            <a href="tel:+94771234567"><Icon name="phone" />+94 77 123 4567</a>
+            <a href="mailto:everythingpractically2024@gmail.com"><Icon name="mail" />everythingpractically2024@gmail.com</a>
+            <a href="tel:+94721752918"><Icon name="phone" />072 175 2918</a>
+            <a href="tel:+94781169557"><Icon name="phone" />078 116 9557</a>
             <Link to="/contact"><Icon name="pin" />{t('Colombo, Sri Lanka')}</Link>
           </div>
         </div>

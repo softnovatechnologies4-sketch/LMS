@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
 import { useLang } from '../i18n/LangContext.jsx';
-import { categories as baseCategories, courseImage, levels } from '../data/courses.js';
-import { checkFile, MAX_IMAGE_MB, MAX_VIDEO_MB } from '../lib/cloudinary.js';
+import { courseImage, levels } from '../data/courses.js';
+import { checkFile, MAX_IMAGE_MB, MAX_SOURCE_GB } from '../lib/cloudinary.js';
 import Icon from './Icon.jsx';
 import { PaymentDrawer } from './payments.jsx';
 import { RequestDrawer } from './requests.jsx';
@@ -197,25 +197,33 @@ function UploadBar({ label, percent }) {
 // Side panel to add a course (thumbnail, then video, then details) or edit one (`course` given).
 // When editing, new files are optional and replace the old ones.
 export function CourseDrawer({ course }) {
-  const { courses, saveCourse, closeModal } = useApp();
+  const { categories: managed, saveCourse, closeModal } = useApp();
   const { t } = useLang();
   const editing = !!course;
   const [thumb, setThumb, thumbError] = useFile('image');
   const [video, setVideo, videoError] = useFile('video');
   const [duration, setDuration] = useState(course?.duration ?? '');
   const [progress, setProgress] = useState(null); // { thumb, video } while uploading
-  const categories = [...new Set([...baseCategories, ...courses.map((c) => c.category)])];
+  // The admin's categories (Admin -> Categories), plus this course's own if it was removed since.
+  const categories = [...new Set([...managed.map((c) => c.name), ...(course?.category ? [course.category] : [])])];
   const shownThumb = thumb?.url ?? (editing ? courseImage(course) : null);
   const ready = editing || (thumb && video);
   const busy = progress !== null;
 
   const pickVideo = (file) => { setDuration(''); setVideo(file); };
+  // Compressing a long video takes a while: warn before the page is closed or reloaded.
+  useEffect(() => {
+    if (!busy) return undefined;
+    const stay = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', stay);
+    return () => window.removeEventListener('beforeunload', stay);
+  }, [busy]);
   const onSubmit = async (event) => {
     event.preventDefault();
     if (!ready || busy) return;
     const form = Object.fromEntries(new FormData(event.currentTarget));
     const fields = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()]));
-    setProgress({ thumb: thumb ? 0 : null, video: video ? 0 : null });
+    setProgress({ compress: video ? 0 : null, thumb: thumb ? 0 : null, video: video ? 0 : null });
     const ok = await saveCourse({
       id: course?.id,
       fields: { ...fields, duration },
@@ -271,10 +279,11 @@ export function CourseDrawer({ course }) {
               <input type="file" accept="video/*" disabled={!shownThumb} onChange={(e) => pickVideo(e.target.files[0])} />
               <span className="up__icon"><Icon name="upload" /></span>
               <b>{!shownThumb ? t('Add a thumbnail first') : t(editing && course.hasVideo ? 'Replace the video' : 'Choose a video')}</b>
-              <small>{t('MP4, WebM or MOV')} · {t('up to {n} MB', { n: MAX_VIDEO_MB })}</small>
+              <small>{t('MP4, WebM or MOV')} · {t('up to {n} GB', { n: MAX_SOURCE_GB })}</small>
+              <small>{t('Big videos are made smaller automatically before upload.')}</small>
             </label>
           )}
-          {videoError && <p className="up__err" role="alert">{t(videoError, { n: MAX_VIDEO_MB })}</p>}
+          {videoError && <p className="up__err" role="alert">{t(videoError, { n: MAX_SOURCE_GB })}</p>}
         </section>
 
         <section className="dw__step">
@@ -287,20 +296,29 @@ export function CourseDrawer({ course }) {
           <div className="dw__row">
             <label>
               {t('Category')}
-              <input name="category" list="course-categories" required defaultValue={course?.category ?? categories[0]} />
-              <datalist id="course-categories">{categories.map((c) => <option key={c} value={c}>{t(c)}</option>)}</datalist>
+              <select name="category" required defaultValue={course?.category ?? (categories.length === 1 ? categories[0] : '')}>
+                <option value="" disabled>{t('Choose a category')}</option>
+                {categories.map((c) => <option key={c} value={c}>{t(c)}</option>)}
+              </select>
             </label>
             <label>{t('Level')}<select name="level" defaultValue={course?.level}>{levels.map((l) => <option key={l} value={l}>{t(l)}</option>)}</select></label>
           </div>
+          {categories.length === 0 && (
+            <p className="up__err" role="alert">
+              {t('There are no categories yet.')} <Link to="/admin/categories" onClick={closeModal}>{t('Add one under Categories')}</Link>
+            </p>
+          )}
         </section>
       </fieldset>
 
       <footer className="dw__foot">
         {busy ? (
           <div className="upl-list">
+            {progress.compress !== null && <UploadBar label={t('Making the video smaller')} percent={progress.compress} />}
+            {progress.compress !== null && progress.compress < 100 && <small>{t('Long videos can take a while. Keep this page open.')}</small>}
             {progress.thumb !== null && <UploadBar label={t('Uploading thumbnail')} percent={progress.thumb} />}
             {progress.video !== null && <UploadBar label={t('Uploading video')} percent={progress.video} />}
-            {progress.thumb === null && progress.video === null && <small>{t('Saving...')}</small>}
+            {progress.compress === null && progress.thumb === null && progress.video === null && <small>{t('Saving...')}</small>}
           </div>
         ) : (
           !ready && <small>{t('Add a thumbnail and a video to publish.')}</small>

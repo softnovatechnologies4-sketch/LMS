@@ -12,6 +12,7 @@
 //                       (activity feed, notifications and the admin's recent list)
 //   messages/{id}       name, email, subject, message, createdAt (Contact page)
 //   dailyStats/{date}   views (videos started that day)
+//   categories/{id}     name, nameSi, createdAt (course categories, managed by the admin)
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
@@ -36,7 +37,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { courses as sampleCourses } from '../data/courses.js';
+import { compressVideo } from './compress.js';
 import { auth, db, getHelperAuth } from './firebase.js';
 import { UploadError, uploadFile } from './cloudinary.js';
 
@@ -77,6 +78,7 @@ export function errorText(error) {
 const fail = (error) => console.error(error);
 export const watchAuth = (callback) => onAuthStateChanged(auth, callback);
 export const watchCourses = (callback) => onSnapshot(collection(db, 'courses'), (s) => callback(rows(s)), fail);
+export const watchCategories = (callback) => onSnapshot(collection(db, 'categories'), (s) => callback(rows(s)), fail);
 export const watchUser = (uid, callback) =>
   onSnapshot(users(uid), (s) => callback(s.exists() ? { id: s.id, ...s.data() } : null), fail);
 export const watchStudents = (callback) =>
@@ -194,12 +196,14 @@ export async function reviewPayment(payment, approve, student, target) {
 export async function saveCourse({ id, fields, thumbFile, videoFile, onProgress }) {
   const ref = id ? course(id) : newDoc('courses');
   const data = { ...fields };
+  // Big videos are made to fit Cloudinary's 100 MB first, before anything is uploaded.
+  const video = videoFile && await compressVideo(videoFile, { onProgress: (p) => onProgress?.('compress', p) });
   if (thumbFile) {
     const up = await uploadFile(thumbFile, { kind: 'image', folder: 'thumbnails', onProgress: (p) => onProgress?.('thumb', p) });
     data.thumb = up.url;
   }
-  if (videoFile) {
-    const up = await uploadFile(videoFile, { kind: 'video', folder: 'videos', onProgress: (p) => onProgress?.('video', p) });
+  if (video) {
+    const up = await uploadFile(video, { kind: 'video', folder: 'videos', onProgress: (p) => onProgress?.('video', p) });
     await setDoc(doc(db, 'courseVideos', ref.id), { url: up.url, publicId: up.publicId });
     data.hasVideo = true;
   }
@@ -220,15 +224,15 @@ export async function getVideo(id) {
   return snap.exists() ? snap.data() : null;
 }
 
-// Admin, first run: copy the sample catalogue from data/courses.js into Firestore.
-export async function addSampleCourses() {
+// ---------- categories ----------
+// The admin's list of course categories. names: [{ name, nameSi }].
+export async function addCategories(names) {
   const batch = writeBatch(db);
-  // No videos yet, so no length either; it is filled in when a video is added with Edit.
-  sampleCourses.forEach(({ id, rating, students, badge, duration, ...c }) => {
-    batch.set(course(String(id)), { ...c, duration: '', titleSi: '', descriptionSi: '', hasVideo: false, enrolled: 0, createdAt: now() });
-  });
+  names.forEach(({ name, nameSi = '' }) => batch.set(newDoc('categories'), { name, nameSi, createdAt: now() }));
   await batch.commit();
 }
+export const updateCategory = (id, fields) => updateDoc(doc(db, 'categories', id), fields);
+export const deleteCategory = (id) => deleteDoc(doc(db, 'categories', id));
 
 // ---------- watching ----------
 // Saves how far a student got. Marks the course complete the first time it reaches 100%.

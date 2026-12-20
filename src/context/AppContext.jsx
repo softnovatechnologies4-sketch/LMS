@@ -42,6 +42,7 @@ function Provider({ children }) {
   const [profile, setProfile] = useState(undefined);
   const [courses, setCourses] = useState([]);
   const [coursesReady, setCoursesReady] = useState(false);
+  const [categories, setCategories] = useState([]);
   // Admin: everything. Student: only their own requests, payments and events.
   const [students, setStudents] = useState([]);
   const [requests, setRequests] = useState([]);
@@ -63,10 +64,18 @@ function Provider({ children }) {
     [],
   );
 
+  useEffect(
+    () => api.watchCategories((list) => setCategories(list.sort((a, b) => api.millis(a.createdAt) - api.millis(b.createdAt)))),
+    [],
+  );
+
   // Sinhala titles typed by the admin are used when the site is in Sinhala.
   useEffect(() => {
     courses.forEach((c) => addWords({ [c.title]: c.titleSi, [c.description]: c.descriptionSi }));
   }, [courses, addWords]);
+  useEffect(() => {
+    categories.forEach((c) => addWords({ [c.name]: c.nameSi }));
+  }, [categories, addWords]);
 
   const uid = authUser?.uid;
   useEffect(() => {
@@ -195,7 +204,7 @@ function Provider({ children }) {
       isAdmin,
       student,
       // data
-      courses, coursesReady, courseById,
+      courses, coursesReady, courseById, categories,
       myCourses, activity, notifications, watchedSeconds,
       myRequests: student ? requests : [],
       myPayments: student ? newest(payments) : [],
@@ -238,7 +247,9 @@ function Provider({ children }) {
       reviewPayment: (id, approve) => review(payments.find((p) => p.id === id), approve, api.reviewPayment, null, 'Payment slip rejected.'),
       saveCourse: (input) => run(() => api.saveCourse(input), t(input.id ? '"{title}" saved.' : '"{title}" added.', { title: input.fields.title })),
       deleteCourse: (target) => run(() => api.deleteCourse(target.id), t('"{title}" deleted.', { title: t(target.title) })),
-      addSampleCourses: () => run(() => api.addSampleCourses(), t('Sample courses added.')),
+      addCategories: (names) => run(() => api.addCategories(names), t(names.length > 1 ? 'Categories added.' : 'Category added.')),
+      updateCategory: (id, fields) => run(() => api.updateCategory(id, fields), t('Category saved.')),
+      deleteCategory: (id) => run(() => api.deleteCategory(id), t('Category deleted.')),
 
       // ---------- student ----------
       requestAccess: (target, details) =>
@@ -257,7 +268,7 @@ function Provider({ children }) {
       openDrawer: (content) => setModal({ content, side: true }),
       closeModal, showToast,
     };
-  }, [authUser, profile, role, courses, coursesReady, students, requests, payments, events, messages, dailyStats, closeModal, t]);
+  }, [authUser, profile, role, courses, coursesReady, categories, students, requests, payments, events, messages, dailyStats, closeModal, t]);
 
   return (
     <AppContext.Provider value={value}>
