@@ -1,10 +1,12 @@
-// Cloudflare Worker for the site. It serves the built pages (dist/) and two small APIs:
+// Cloudflare Worker for the site. It serves the built pages (dist/) and three small APIs:
 //
 //   GET  /api/video?course=<id>       a video link with the student's name, phone, email and
 //                                     address burned into the picture, so a downloaded copy
 //                                     (IDM and the like) still shows who it belongs to.
 //   POST /api/protect-video {course}  admin only: makes a video private on Cloudinary, so it
 //                                     can only be watched through the signed links above.
+//   POST /api/prepare {student, courses}  admin only: starts making a student's copies as soon
+//                                     as they get access, so they need not wait when they watch.
 //
 // Who may watch is decided by Firestore itself: the Worker reads with the visitor's own
 // Firebase sign-in, so firestore.rules apply exactly as in the browser.
@@ -30,6 +32,7 @@ export default {
     try {
       if (pathname === '/api/video' && request.method === 'GET') return json(await videoLink(request, env));
       if (pathname === '/api/protect-video' && request.method === 'POST') return json(await protectVideo(request, env));
+      if (pathname === '/api/prepare' && request.method === 'POST') return json(await prepare(request, env));
       throw new HttpError(404, 'Not found');
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.message }, error.status);
@@ -51,21 +54,58 @@ async function videoLink(request, env) {
   const video = await readDoc(env, token, `courseVideos/${id}`);
   if (!video?.publicId) throw new HttpError(404, 'No video');
 
-  const type = video.type === 'authenticated' ? 'authenticated' : 'upload';
-  const transformation = watermark(me);
-  const path = `${transformation}/${video.publicId}.mp4`;
-  const url = `https://res.cloudinary.com/${env.CLOUDINARY_CLOUD_NAME}/video/${type}/${await deliverySignature(path, env.CLOUDINARY_API_SECRET)}/${path}`;
-
+  const { url, type, transformation } = await copyFor(env, me, video);
   // Cloudinary makes each student's copy the first time it is asked for. Long videos are made
   // in the background; the player asks again until it is ready.
   const head = await fetch(url, { method: 'HEAD' });
   if (head.ok) return { url, ready: true };
+  // Why it is not ready, for the admin's screen: Cloudinary's status and its error text.
+  let reason = `Cloudinary ${head.status} ${head.headers.get('x-cld-error') ?? ''}`.trim();
   if (head.status !== 423) {
     await cloudinaryApi(env, 'explicit', { public_id: video.publicId, type, eager: `${transformation}/mp4`, eager_async: 'true' }).catch((error) => {
-      console.error('explicit failed', head.status, head.headers.get('x-cld-error'), error.message);
+      console.error('explicit failed', reason, error.message);
+      reason += ` | ${error.message}`;
     });
   }
-  return { url: null, ready: false };
+  console.log('not ready', id, reason);
+  return { url: null, ready: false, ...(me.role === 'admin' ? { reason } : {}) };
+}
+
+// The signed link to one person's copy of a video.
+async function copyFor(env, person, video) {
+  const type = video.type === 'authenticated' ? 'authenticated' : 'upload';
+  const transformation = watermark(person);
+  const path = `${transformation}/${video.publicId}.mp4`;
+  const url = `https://res.cloudinary.com/${env.CLOUDINARY_CLOUD_NAME}/video/${type}/${await deliverySignature(path, env.CLOUDINARY_API_SECRET)}/${path}`;
+  return { url, type, transformation };
+}
+
+// Admin: asks Cloudinary to make a student's copies in the background (at most 20 courses).
+async function prepare(request, env) {
+  needSettings(env);
+  const { token, uid } = signIn(request, env);
+  const body = await request.json().catch(() => ({}));
+  const me = await readDoc(env, token, `users/${uid}`);
+  if (me?.role !== 'admin') throw new HttpError(403, 'Admins only');
+  const studentId = courseId(body.student);
+  const ids = (Array.isArray(body.courses) ? body.courses : []).slice(0, 20).map(courseId);
+  const student = await readDoc(env, token, `users/${studentId}`);
+  if (!student) throw new HttpError(404, 'No student');
+  const results = await Promise.all(
+    ids.map(async (id) => {
+      const video = await readDoc(env, token, `courseVideos/${id}`).catch(() => null);
+      if (!video?.publicId) return { course: id, started: false };
+      const { type, transformation } = await copyFor(env, student, video);
+      try {
+        await cloudinaryApi(env, 'explicit', { public_id: video.publicId, type, eager: `${transformation}/mp4`, eager_async: 'true' });
+        return { course: id, started: true };
+      } catch (error) {
+        console.error('prepare failed', id, error.message);
+        return { course: id, started: false, error: error.message };
+      }
+    }),
+  );
+  return { results };
 }
 
 // How many places the mark visits. Each layer adds about 130 characters to the link, and

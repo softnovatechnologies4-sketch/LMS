@@ -122,6 +122,7 @@ export async function addStudent({ name, email, phone, address, access }, course
   const student = { id: user.uid, name, access: [] };
   access.forEach((id) => grant(batch, student, courses.find((c) => c.id === id), 'access', false));
   await batch.commit();
+  prepareCopies(user.uid, access);
   await sendPasswordResetEmail(auth, email);
 }
 
@@ -147,6 +148,7 @@ export async function setAccess(student, ids, courses) {
   added.forEach((id) => grant(batch, student, courses.find((c) => c.id === id), 'access', false));
   removed.forEach((id) => batch.update(course(id), { enrolled: increment(-1) }));
   await batch.commit();
+  prepareCopies(student.id, added);
 }
 
 // Student: ask for a course. The address and NIC are also saved on their profile.
@@ -168,6 +170,7 @@ export async function reviewRequest(request, approve, student, target) {
   if (approve && target && !student.access.includes(target.id)) grant(batch, student, target, 'access');
   if (!approve) note(batch, student, request.courseId, request.courseTitle, 'declined');
   await batch.commit();
+  if (approve && target) prepareCopies(student.id, [target.id]);
 }
 
 // Student: upload a payment slip to Cloudinary, then send it to the admin.
@@ -189,6 +192,16 @@ export async function reviewPayment(payment, approve, student, target) {
   if (approve && target && !student.access.includes(target.id)) grant(batch, student, target, 'approved');
   else note(batch, student, payment.courseId, payment.courseTitle, approve ? 'approved' : 'rejected');
   await batch.commit();
+  if (approve && target) prepareCopies(student.id, [target.id]);
+}
+
+// Admin: as soon as a student gets courses, Cloudinary starts making their copies with their
+// details burned in, so the video is ready when they open it. Failures stay quiet: the copy is
+// then made when the student first watches.
+function prepareCopies(studentId, courseIds) {
+  if (!courseIds?.length) return;
+  workerApi('/api/prepare', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ student: studentId, courses: courseIds }) })
+    .catch((error) => console.warn('prepare', error));
 }
 
 // ---------- courses ----------
