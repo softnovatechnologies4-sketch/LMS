@@ -2149,3 +2149,12 @@
 :root:where([data-theme='dark'])[data-theme='dark'] .sub .cat-list .btn.cat-list__cancel:hover:not(:disabled) {
   background: #12301f;
 }
+:where([data-theme='dark']) .vchk {
+  border-radius: 10px;
+  color: #e6f0ea;
+  background: #0c160f;
+}
+:root:where([data-theme='dark'])[data-theme='dark'] .vchk {
+  color: #d7efe0;
+  background: #0d1f15;
+}

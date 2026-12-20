@@ -62,14 +62,38 @@ async function videoLink(request, env) {
   if (head.ok) return { url, ready: true };
   // Why it is not ready, for the admin's screen: Cloudinary's status and its error text.
   let reason = `Cloudinary ${head.status} ${head.headers.get('x-cld-error') ?? ''}`.trim();
-  if (head.status !== 423) {
-    await cloudinaryApi(env, 'explicit', { public_id: video.publicId, type, eager: `${transformation}/mp4`, eager_async: 'true' }).catch((error) => {
-      console.error('explicit failed', reason, error.message);
-      reason += ` | ${error.message}`;
-    });
+  const notReady = () => {
+    console.log('not ready', id, reason);
+    return { url: null, ready: false, ...(me.role === 'admin' ? { reason } : {}) };
+  };
+  if (head.status === 423) return notReady(); // still being made
+
+  // Otherwise Cloudinary makes the copy now and hands back its own signed link, so the link
+  // works even where our own signature is refused. The video is looked for under both types,
+  // in case Firestore and Cloudinary disagree about whether it is protected.
+  for (const kind of [type, type === 'upload' ? 'authenticated' : 'upload']) {
+    try {
+      const made = await cloudinaryApi(env, 'explicit', { public_id: video.publicId, type: kind, eager: `${transformation}/mp4` });
+      const link = made.eager?.[0]?.secure_url;
+      if (!link) {
+        reason += ' | no link in answer';
+        return notReady();
+      }
+      const check = await fetch(link, { method: 'HEAD' });
+      if (check.ok) return { url: link, ready: true };
+      reason += ` | their link ${check.status} ${check.headers.get('x-cld-error') ?? ''}`;
+      return notReady();
+    } catch (error) {
+      reason += ` | ${kind}: ${error.message}`;
+      if (/not found/i.test(error.message)) continue; // try the other type
+      // Too long to make while the student waits: make it in the background instead.
+      await cloudinaryApi(env, 'explicit', { public_id: video.publicId, type: kind, eager: `${transformation}/mp4`, eager_async: 'true' }).catch((again) => {
+        reason += ` | background: ${again.message}`;
+      });
+      return notReady();
+    }
   }
-  console.log('not ready', id, reason);
-  return { url: null, ready: false, ...(me.role === 'admin' ? { reason } : {}) };
+  return notReady();
 }
 
 // The signed link to one person's copy of a video.
