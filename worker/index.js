@@ -33,6 +33,7 @@ export default {
       if (pathname === '/api/video' && request.method === 'GET') return json(await videoLink(request, env));
       if (pathname === '/api/protect-video' && request.method === 'POST') return json(await protectVideo(request, env));
       if (pathname === '/api/prepare' && request.method === 'POST') return json(await prepare(request, env));
+      if (pathname === '/api/diagnose' && request.method === 'GET') return json(await diagnose(request, env));
       throw new HttpError(404, 'Not found');
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.message }, error.status);
@@ -153,6 +154,42 @@ export async function deliverySignature(path, secret) {
   const hash = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(path + secret));
   const base64 = btoa(String.fromCharCode(...new Uint8Array(hash))).replace(/\+/g, '-').replace(/\//g, '_');
   return `s--${base64.slice(0, 8)}--`;
+}
+
+// ---------- the admin's "Check video setup" button ----------
+
+// Tries one course's video in several ways and reports what Cloudinary says to each, so a
+// failing setup shows where it breaks: the key, the asset's type, or the watermark itself.
+// Never returns the secret or a working link.
+async function diagnose(request, env) {
+  needSettings(env);
+  const { token, uid } = signIn(request, env);
+  const me = await readDoc(env, token, `users/${uid}`);
+  if (me?.role !== 'admin') throw new HttpError(403, 'Admins only');
+  const id = courseId(new URL(request.url).searchParams.get('course'));
+  const video = await readDoc(env, token, `courseVideos/${id}`);
+  if (!video?.publicId) throw new HttpError(404, 'No video');
+
+  const report = { publicId: video.publicId, typeInFirestore: video.type ?? '(none)', keyEnds: String(env.CLOUDINARY_API_KEY).slice(-4) };
+  // Does the key and secret pair work, and under which type does the video live?
+  const basic = `Basic ${btoa(`${env.CLOUDINARY_API_KEY}:${env.CLOUDINARY_API_SECRET}`)}`;
+  for (const type of ['upload', 'authenticated']) {
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/video/${type}/${video.publicId}`, { headers: { authorization: basic } });
+    report[`adminApi_${type}`] = response.status; // 200 = lives here, 404 = not here, 401 = key/secret wrong
+  }
+  const type = report.adminApi_authenticated === 200 ? 'authenticated' : 'upload';
+  report.typeUsedForTests = type;
+  const tryPath = async (path) => {
+    const url = `https://res.cloudinary.com/${env.CLOUDINARY_CLOUD_NAME}/video/${type}/${await deliverySignature(path, env.CLOUDINARY_API_SECRET)}/${path}`;
+    const response = await fetch(url, { method: 'HEAD' });
+    return `${response.status} ${response.headers.get('x-cld-error') ?? ''}`.trim();
+  };
+  report.signedNoTransformation = await tryPath(`${video.publicId}.mp4`);
+  report.signedSimpleText = await tryPath(`l_text:Arial_40:test/fl_layer_apply/${video.publicId}.mp4`);
+  report.signedVariableText = await tryPath(`$w_!test!/l_text:Arial_40:$(w)/fl_layer_apply/${video.publicId}.mp4`);
+  report.signedFullWatermark = await tryPath(`${watermark(me)}/${video.publicId}.mp4`);
+  console.log('diagnose', JSON.stringify(report));
+  return report;
 }
 
 // ---------- the admin's "protect" button ----------

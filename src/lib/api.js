@@ -244,6 +244,9 @@ async function workerApi(path, options = {}) {
   return data;
 }
 
+// Admin: what Cloudinary says to one course's video, for finding setup problems.
+export const diagnoseVideo = (courseId) => workerApi(`/api/diagnose?course=${encodeURIComponent(courseId)}`);
+
 // Admin: makes one course's video private on Cloudinary (the old public link stops working).
 export const protectVideo = (courseId) =>
   workerApi('/api/protect-video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ course: courseId }) });

@@ -376,8 +376,20 @@ export function Categories() {
 
 export function Settings() {
   const { t } = useLang();
-  const { courses, protectVideo, showToast } = useApp();
+  const { courses, protectVideo, diagnoseVideo, showToast } = useApp();
   const [busy, setBusy] = useState(false);
+  const [check, setCheck] = useState(null);
+  // Asks the Worker to try the first video in several ways and shows the answers.
+  const runCheck = async () => {
+    const first = courses.find((x) => x.hasVideo);
+    if (!first) return showToast(t('No video uploaded yet.'));
+    setCheck({ busy: true });
+    try {
+      setCheck({ title: first.title, report: await diagnoseVideo(first.id) });
+    } catch (error) {
+      setCheck({ title: first.title, report: { error: `${error.status ?? ''} ${error.message}` } });
+    }
+  };
   // Older videos were uploaded public. This makes each one private, once.
   const protectAll = async () => {
     setBusy(true);
@@ -402,6 +414,15 @@ export function Settings() {
         text={t('Makes every video private. Students then get their own copy with their name, phone, email and address in the picture, also when downloaded.')}
         value={<button className="btn" disabled={busy} onClick={protectAll}>{t(busy ? 'Protecting...' : 'Protect videos')}</button>}
       />
+      <Row
+        icon="gear"
+        title={t('Check video setup')}
+        text={t('Tries the first video in a few ways and shows what Cloudinary answers. Send a screenshot of the result if videos do not play.')}
+        value={<button className="btn alt" disabled={check?.busy} onClick={runCheck}>{t(check?.busy ? 'Checking...' : 'Check')}</button>}
+      />
+      {check?.report && (
+        <pre className="vchk">{`${check.title}\n${Object.entries(check.report).map(([k, v]) => `${k}: ${v}`).join('\n')}`}</pre>
+      )}
       <Row icon="cap" title={t('Platform name')} text={t('Shown in the header and footer')} value="Everything Practically" />
       <Row icon="mail" title={t('Support email')} text={t('Shown on the Contact page')} value="everythingpractically2024@gmail.com" />
       <Row icon="pin" title={t('Location')} text={t('Shown on the Contact page')} value={t('Colombo, Sri Lanka')} />
