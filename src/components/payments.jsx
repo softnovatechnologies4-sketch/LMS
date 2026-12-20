@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../context/AppContext.jsx';
+import { checkFile, MAX_IMAGE_MB } from '../lib/cloudinary.js';
 import { courseImage } from '../data/courses.js';
 import { useLang } from '../i18n/LangContext.jsx';
 import Icon from './Icon.jsx';
@@ -36,19 +37,27 @@ export function PaymentDrawer({ courseId }) {
   const open = courses.filter((c) => !student.access.includes(c.id));
   const [picked, setPicked] = useState(open.some((c) => c.id === courseId && !waiting.includes(c.id)) ? courseId : null);
   const [slip, setSlip] = useState(null);
-  const ready = picked != null && slip;
+  const [error, setError] = useState('');
+  const [progress, setProgress] = useState(null); // 0-100 while uploading
+  const busy = progress !== null;
+  const ready = picked != null && slip && !busy;
 
   const pickSlip = (file) => {
     if (!file) return;
+    const problem = checkFile(file, 'image');
+    setError(problem ?? '');
+    if (problem) return;
     if (slip) URL.revokeObjectURL(slip.url);
     setSlip({ raw: file, url: URL.createObjectURL(file), name: file.name, type: file.type, size: file.size });
   };
-  const onSubmit = (event) => {
+  const onSubmit = async (event) => {
     event.preventDefault();
     if (!ready) return;
     const form = new FormData(event.currentTarget);
-    submitPayment({ courseId: picked, slip, amount: form.get('amount').trim(), reference: form.get('reference').trim() });
-    closeModal();
+    setProgress(0);
+    const ok = await submitPayment(picked, { file: slip.raw, amount: form.get('amount').trim(), reference: form.get('reference').trim(), onProgress: setProgress });
+    if (ok) closeModal();
+    else setProgress(null);
   };
 
   return (
@@ -58,7 +67,7 @@ export function PaymentDrawer({ courseId }) {
         <p>{t('Pick the course you paid for and add a photo of the slip.')}</p>
       </header>
 
-      <div className="dw__body">
+      <fieldset className="dw__body" disabled={busy}>
         <section className="dw__step">
           <h3><i>1</i>{t('Course')}</h3>
           {open.length === 0 ? (
@@ -94,9 +103,10 @@ export function PaymentDrawer({ courseId }) {
               <input type="file" accept="image/*,application/pdf" onChange={(e) => pickSlip(e.target.files[0])} />
               <span className="up__icon"><Icon name="upload" /></span>
               <b>{t('Choose the slip')}</b>
-              <small>{t('Photo (JPG, PNG) or PDF')}</small>
+              <small>{t('Photo (JPG, PNG) or PDF')} · {t('up to {n} MB', { n: MAX_IMAGE_MB })}</small>
             </label>
           )}
+          {error && <p className="up__err" role="alert">{t(error, { n: MAX_IMAGE_MB })}</p>}
         </section>
 
         <section className="dw__step">
@@ -107,13 +117,21 @@ export function PaymentDrawer({ courseId }) {
           </div>
           <p className="dw__note">{t('The admin checks the slip and opens the course in your dashboard.')}</p>
         </section>
-      </div>
+      </fieldset>
 
       <footer className="dw__foot">
-        {!ready && <small>{t('Pick a course and add the slip to send it.')}</small>}
+        {busy ? (
+          <div className="upl-list">
+            <div className="upl" role="progressbar" aria-label={t('Uploading slip')} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+              <span>{t('Uploading slip')}</span><b>{progress}%</b><i><i style={{ width: `${progress}%` }} /></i>
+            </div>
+          </div>
+        ) : (
+          !ready && <small>{t('Pick a course and add the slip to send it.')}</small>
+        )}
         <div>
-          <button type="button" className="btn alt" onClick={closeModal}>{t('Cancel')}</button>
-          <button className="btn" disabled={!ready}>{t('Send slip')}</button>
+          <button type="button" className="btn alt" onClick={closeModal} disabled={busy}>{t('Cancel')}</button>
+          <button className="btn" disabled={!ready}>{t(busy ? 'Sending...' : 'Send slip')}</button>
         </div>
       </footer>
     </form>

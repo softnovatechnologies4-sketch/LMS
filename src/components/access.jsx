@@ -61,15 +61,18 @@ export function AccessPicker({ value, onChange }) {
 
 // Side panel: change which courses one student can open.
 export function AccessDrawer({ studentId }) {
-  const { students, setAccess, closeModal } = useApp();
+  const { students, courses, setAccess, closeModal } = useApp();
   const { t } = useLang();
   const student = students.find((s) => s.id === studentId);
-  const [ids, setIds] = useState(student.access);
+  // Ids of deleted courses are dropped when the list is saved.
+  const [ids, setIds] = useState(student.access.filter((id) => courses.some((c) => c.id === id)));
+  const [busy, setBusy] = useState(false);
 
-  const onSubmit = (event) => {
+  const onSubmit = async (event) => {
     event.preventDefault();
-    setAccess(studentId, ids);
-    closeModal();
+    setBusy(true);
+    if (await setAccess(studentId, ids)) closeModal();
+    else setBusy(false);
   };
 
   return (
@@ -87,8 +90,8 @@ export function AccessDrawer({ studentId }) {
       </div>
       <footer className="dw__foot">
         <div>
-          <button type="button" className="btn alt" onClick={closeModal}>{t('Cancel')}</button>
-          <button className="btn">{t('Save access ({n})', { n: ids.length })}</button>
+          <button type="button" className="btn alt" onClick={closeModal} disabled={busy}>{t('Cancel')}</button>
+          <button className="btn" disabled={busy}>{t(busy ? 'Saving...' : 'Save access ({n})', { n: ids.length })}</button>
         </div>
       </footer>
     </form>
@@ -100,12 +103,15 @@ export function AddStudentDrawer() {
   const { addStudent, closeModal } = useApp();
   const { t } = useLang();
   const [ids, setIds] = useState([]);
+  const [busy, setBusy] = useState(false);
 
-  const onSubmit = (event) => {
+  const onSubmit = async (event) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    addStudent({ name: form.get('name').trim(), email: form.get('email').trim(), access: ids });
-    closeModal();
+    setBusy(true);
+    const ok = await addStudent({ name: form.get('name').trim(), email: form.get('email').trim(), phone: form.get('phone').trim(), access: ids });
+    if (ok) closeModal();
+    else setBusy(false);
   };
 
   return (
@@ -119,6 +125,8 @@ export function AddStudentDrawer() {
           <h3><i>1</i>{t('Student details')}</h3>
           <label>{t('Full name')}<input name="name" required autoComplete="off" /></label>
           <label>{t('Email address')}<input name="email" type="email" required autoComplete="off" /></label>
+          <label>{t('Phone number')}<input name="phone" type="tel" pattern="[+0-9 ]{9,15}" autoComplete="off" /></label>
+          <p className="dw__note">{t('The student gets an email with a link to choose their password.')}</p>
         </section>
         <section className="dw__step">
           <h3><i>2</i>{t('Course access')}</h3>
@@ -127,8 +135,8 @@ export function AddStudentDrawer() {
       </div>
       <footer className="dw__foot">
         <div>
-          <button type="button" className="btn alt" onClick={closeModal}>{t('Cancel')}</button>
-          <button className="btn">{t('Add student')}</button>
+          <button type="button" className="btn alt" onClick={closeModal} disabled={busy}>{t('Cancel')}</button>
+          <button className="btn" disabled={busy}>{t(busy ? 'Saving...' : 'Add student')}</button>
         </div>
       </footer>
     </form>

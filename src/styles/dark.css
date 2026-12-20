@@ -1722,9 +1722,22 @@
     background: #1db44acc;
   }
 }
-:where([data-theme='dark']) .vm video,
+:where([data-theme='dark']) .vm__stage,
 :where([data-theme='dark']) .vm__none {
   background: #000 center/cover;
+}
+:where([data-theme='dark']) .vm__stage video {
+  background: #000;
+}
+:where([data-theme='dark']) .vm__full {
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: #04110acc;
+}
+:where([data-theme='dark']) .vm__full:hover,
+:where([data-theme='dark']) .vm__full:focus-visible {
+  background: #0b7a3e;
 }
 :where([data-theme='dark']) .vm__none span {
   border-radius: 99px;
@@ -1901,4 +1914,81 @@
 }
 :where([data-theme='dark']) .slp__acts .btn.alt:hover {
   background: #e5484d14;
+}
+:where([data-theme='dark']) .rq__course img {
+  border-radius: 8px;
+}
+:where([data-theme='dark']) .dl textarea {
+  border: 1px solid #24422d;
+  border-radius: 10px;
+  background: #181818;
+}
+:where([data-theme='dark']) .rq__info dt {
+  color: #a7beb1;
+}
+:where([data-theme='dark']) .r-course {
+  border-radius: 12px;
+  background: #173020;
+  color: #4de57a;
+}
+:where([data-theme='dark']) .rq__row > img,
+:where([data-theme='dark']) .rq__row > .av {
+  border-radius: 50%;
+}
+:where([data-theme='dark']) .setup {
+  background: #0c160e;
+}
+:where([data-theme='dark']) .setup__card {
+  border-radius: 18px;
+  background: #181818;
+  box-shadow: 0 2px 6px #0b1f1210, 0 24px 48px #0b1f121f;
+}
+:where([data-theme='dark']) .setup__card code {
+  border-radius: 6px;
+  background: #173020;
+}
+:where([data-theme='dark']) .loading {
+  color: #a7beb1;
+}
+:where([data-theme='dark']) .loading__spin {
+  border: 3px solid #24422d;
+  border-top-color: #1db44a;
+  border-radius: 50%;
+}
+:where([data-theme='dark']) .dl .m-error,
+:where([data-theme='dark']) .up__err {
+  border-radius: 10px;
+  background: #160c0c;
+  color: #de545b;
+}
+:where([data-theme='dark']) fieldset.dw__body {
+  border: 0;
+}
+:where([data-theme='dark']) .btn--danger,
+:where([data-theme='dark']) .dl .btn--danger {
+  background: #d93a40;
+  box-shadow: none;
+}
+:where([data-theme='dark']) .upl {
+  color: #a3c2bd;
+}
+:where([data-theme='dark']) .upl > i {
+  border-radius: 99px;
+  background: #17301f;
+}
+:where([data-theme='dark']) .upl > i > i {
+  background: #1db44a;
+}
+:where([data-theme='dark']) .sub .yt__acts .btn.alt {
+  background: #0c160f;
+  color: #4de57a;
+  box-shadow: none;
+}
+:where([data-theme='dark']) .sub .yt__acts .yt__del {
+  background: transparent;
+  border: 1px solid #422425;
+  color: #c0343a;
+}
+:where([data-theme='dark']) .yt__new--warn {
+  background: #9a6200;
 }

@@ -1,0 +1,113 @@
+rules_version = '2';
+
+// Who can read and write what. Paste this into Firebase console -> Firestore -> Rules -> Publish.
+// The site's code can be read by anyone, so these rules are what really protect the data.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && me().role == 'admin';
+    }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function incoming() { return request.resource.data; }
+    function onlyKeys(keys) { return incoming().keys().hasOnly(keys) && incoming().keys().hasAll(keys); }
+    function changesOnly(keys) { return incoming().diff(resource.data).affectedKeys().hasOnly(keys); }
+    function text(value, max) { return value is string && value.size() <= max; }
+    function stampedNow() { return incoming().createdAt == request.time; }
+    // The student's own record, written by them, for a course that exists.
+    function ownNewItem() {
+      return signedIn()
+        && incoming().studentId == request.auth.uid
+        && incoming().status == 'pending'
+        && exists(/databases/$(database)/documents/courses/$(incoming().courseId))
+        && stampedNow();
+    }
+
+    // Accounts. A student can make their own (as a student with no access) and edit their
+    // details and progress, but never their role or course access. Admins can do anything.
+    match /users/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow create: if isAdmin() || (
+        isMe(uid)
+        && onlyKeys(['name', 'email', 'phone', 'address', 'nic', 'role', 'access', 'progress', 'position', 'createdAt'])
+        && incoming().role == 'student'
+        && incoming().access.size() == 0
+        && incoming().email == request.auth.token.email
+        && text(incoming().name, 100) && text(incoming().phone, 20) && text(incoming().address, 300)
+        && stampedNow()
+      );
+      allow update: if isAdmin() || (
+        isMe(uid)
+        && changesOnly(['name', 'phone', 'address', 'nic', 'progress', 'position'])
+        && text(incoming().name, 100) && text(incoming().phone, 20)
+        && text(incoming().address, 300) && text(incoming().nic, 12)
+      );
+      allow delete: if isAdmin();
+    }
+
+    // The catalogue is public; only admins change it.
+    match /courses/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Video links: only for admins and students whose access list has this course.
+    match /courseVideos/{id} {
+      allow read: if isAdmin() || (signedIn() && id in me().access);
+      allow write: if isAdmin();
+    }
+
+    // Course requests: name, address, email and NIC for one course.
+    match /requests/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.studentId == request.auth.uid);
+      allow create: if ownNewItem()
+        && onlyKeys(['studentId', 'courseId', 'courseTitle', 'name', 'address', 'email', 'nic', 'status', 'createdAt'])
+        && text(incoming().name, 100) && text(incoming().address, 300) && text(incoming().email, 200)
+        && incoming().nic.matches('^([0-9]{9}[VX]|[0-9]{12})$');
+      allow update, delete: if isAdmin();
+    }
+
+    // Payment slips. The slip itself is a Cloudinary link.
+    match /payments/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.studentId == request.auth.uid);
+      allow create: if ownNewItem()
+        && onlyKeys(['studentId', 'studentName', 'courseId', 'courseTitle', 'slip', 'amount', 'reference', 'status', 'createdAt'])
+        && incoming().slip.url.matches('^https://res[.]cloudinary[.]com/.*')
+        && text(incoming().amount, 20) && text(incoming().reference, 60);
+      allow update, delete: if isAdmin();
+    }
+
+    // Activity feed. Students may only log their own sign-up, requests, slips and completed courses;
+    // "access given", "approved" and "declined" come from the admin.
+    match /events/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.studentId == request.auth.uid);
+      allow create: if isAdmin() || (
+        signedIn()
+        && incoming().studentId == request.auth.uid
+        && incoming().type in ['signup', 'request', 'payment', 'complete']
+        && stampedNow()
+      );
+      allow update, delete: if isAdmin();
+    }
+
+    // Contact page messages: anyone can send one, only admins read them.
+    match /messages/{id} {
+      allow create: if onlyKeys(['name', 'email', 'subject', 'message', 'createdAt'])
+        && text(incoming().name, 100) && text(incoming().email, 200)
+        && text(incoming().subject, 100) && text(incoming().message, 3000)
+        && stampedNow();
+      allow read, delete: if isAdmin();
+    }
+
+    // Daily video view counts for the admin chart. Signed-in users can only add one at a time.
+    match /dailyStats/{day} {
+      allow read: if isAdmin();
+      allow create: if signedIn() && onlyKeys(['views']) && incoming().views == 1;
+      allow update: if signedIn() && onlyKeys(['views']) && incoming().views == resource.data.views + 1;
+    }
+  }
+}

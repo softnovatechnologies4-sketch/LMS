@@ -1,32 +1,106 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import Modal from '../components/Modal.jsx';
-import { courses as initialCourses } from '../data/courses.js';
-import * as sample from '../data/dashboard.js';
+import SetupScreen from '../components/SetupScreen.jsx';
+import * as api from '../lib/api.js';
+import { missingSettings } from '../lib/firebase.js';
 import { useLang } from '../i18n/LangContext.jsx';
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
 
 const statusFor = (progress) => (progress === 100 ? 'Completed' : progress > 0 ? 'In Progress' : 'Enrolled');
+const newest = (list) => [...list].sort((a, b) => api.millis(b.createdAt) - api.millis(a.createdAt));
 
-// Holds everything the pages share. It lives in memory, so it resets on reload.
-// To save data, call your API inside setAccess, requestAccess, continueCourse, addCourse, addStudent and register.
+// What each event says in the activity feed. The course title is added after the colon.
+const eventText = {
+  signup: 'Created your account',
+  request: 'Asked for access:',
+  payment: 'Sent a payment slip:',
+  access: 'Access given:',
+  approved: 'Payment approved:',
+  declined: 'Request declined:',
+  rejected: 'Payment slip rejected:',
+  complete: 'Completed:',
+};
+const eventIcon = { access: 'check', approved: 'check', complete: 'certificate', declined: 'x', rejected: 'x' };
+// Events that are news for the student, shown under Notifications.
+const newsTypes = ['access', 'approved', 'declined', 'rejected'];
+
+// Shares the signed-in user, the course list and every action with all pages.
+// The data comes live from Firestore (see lib/api.js), so changes show up straight away.
 //
 // Course access: a student can sign up and open their dashboard, but sees a course only after the
-// admin adds its id to that student's `access` list (setAccess). Until then the course stays locked.
+// admin adds its id to that student's `access` list. Until then the course stays locked.
 export function AppProvider({ children }) {
-  const { t, lang, addWords } = useLang();
-  const [courses, setCourses] = useState(initialCourses);
-  const [students, setStudents] = useState(sample.students);
-  const [currentId, setCurrentId] = useState(sample.signedInStudent);
-  const [activity, setActivity] = useState(sample.activity);
-  const [enrollments, setEnrollments] = useState(sample.enrollments);
-  const [messages, setMessages] = useState(sample.messages);
-  // Payment slips students upload. status: 'pending' | 'approved' | 'rejected'.
+  if (missingSettings.length) return <SetupScreen missing={missingSettings} />;
+  return <Provider>{children}</Provider>;
+}
+
+function Provider({ children }) {
+  const { t, addWords } = useLang();
+  const [authUser, setAuthUser] = useState(undefined); // undefined while Firebase is still checking
+  const [profile, setProfile] = useState(undefined);
+  const [courses, setCourses] = useState([]);
+  const [coursesReady, setCoursesReady] = useState(false);
+  // Admin: everything. Student: only their own requests, payments and events.
+  const [students, setStudents] = useState([]);
+  const [requests, setRequests] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [dailyStats, setDailyStats] = useState([]);
   // { content, side }: side=true opens it as a panel sliding in from the right.
   const [modal, setModal] = useState(null);
   const [toast, setToast] = useState(null);
+
+  useEffect(() => api.watchAuth((user) => setAuthUser(user)), []);
+  useEffect(
+    () =>
+      api.watchCourses((list) => {
+        setCourses(list.sort((a, b) => api.millis(a.createdAt) - api.millis(b.createdAt)));
+        setCoursesReady(true);
+      }),
+    [],
+  );
+
+  // Sinhala titles typed by the admin are used when the site is in Sinhala.
+  useEffect(() => {
+    courses.forEach((c) => addWords({ [c.title]: c.titleSi, [c.description]: c.descriptionSi }));
+  }, [courses, addWords]);
+
+  const uid = authUser?.uid;
+  useEffect(() => {
+    if (!uid) {
+      setProfile(authUser === undefined ? undefined : null);
+      return undefined;
+    }
+    setProfile(undefined);
+    return api.watchUser(uid, setProfile);
+  }, [uid, authUser]);
+
+  const role = profile?.role;
+  useEffect(() => {
+    if (!uid || !role) return undefined;
+    const stops =
+      role === 'admin'
+        ? [
+            api.watchStudents(setStudents),
+            api.watchAll('requests', setRequests),
+            api.watchAll('payments', setPayments),
+            api.watchAll('events', setEvents),
+            api.watchAll('messages', setMessages),
+            api.watchAll('dailyStats', setDailyStats),
+          ]
+        : [
+            api.watchMine('requests', uid, setRequests),
+            api.watchMine('payments', uid, setPayments),
+            api.watchMine('events', uid, setEvents),
+          ];
+    return () => {
+      stops.forEach((stop) => stop());
+      [setStudents, setRequests, setPayments, setEvents, setMessages, setDailyStats].forEach((set) => set([]));
+    };
+  }, [uid, role]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -38,106 +112,152 @@ export function AppProvider({ children }) {
 
   const value = useMemo(() => {
     const showToast = (text) => setToast({ text });
-    const student = students.find((s) => s.id === currentId);
-    const titleOf = (id) => courses.find((c) => c.id === id)?.title ?? '';
-    const updateStudent = (id, change) => setStudents((list) => list.map((s) => (s.id === id ? { ...s, ...change(s) } : s)));
+    const isAdmin = role === 'admin';
+    const student = role === 'student' ? profile : null;
+    const courseById = (id) => courses.find((c) => c.id === id);
+    const firstName = (name) => name.trim().split(' ')[0];
 
-    // The signed-in student's courses: only the ones the admin opened, with their progress.
-    const myCourses = courses
-      .filter((c) => student.access.includes(c.id))
-      .map((c) => {
-        const progress = student.progress[c.id] ?? 0;
-        return { ...c, progress, status: statusFor(progress) };
-      });
-
-    // Admin: replace the list of courses a student can open.
-    const setAccess = (studentId, ids) => {
-      const target = students.find((s) => s.id === studentId);
-      const added = ids.filter((id) => !target.access.includes(id));
-      updateStudent(studentId, () => ({ access: ids }));
-      if (added.length) {
-        const course = added.length === 1 ? titleOf(added[0]) : t('{n} courses', { n: added.length });
-        setEnrollments((list) => [{ id: crypto.randomUUID(), name: target.name, course, time: 'Just now', photo: target.photo }, ...list]);
-        if (studentId === currentId) {
-          setActivity((list) => [...added.map((id) => ({ id: crypto.randomUUID(), icon: 'check', text: `Access given: ${titleOf(id)}`, time: 'Just now' })), ...list]);
-        }
-      }
-      showToast(t('{name} can now open {n} of {total} courses.', { name: target.name.split(' ')[0], n: ids.length, total: courses.length }));
+    // "5 min ago", "Yesterday" ...
+    const ago = (ts) => {
+      const min = Math.floor((Date.now() - api.millis(ts)) / 60000);
+      if (min < 1) return t('Just now');
+      if (min < 60) return t('{n} min ago', { n: min });
+      const hours = Math.floor(min / 60);
+      if (hours < 24) return t(hours === 1 ? '1 hour ago' : '{n} hours ago', { n: hours });
+      const days = Math.floor(hours / 24);
+      return days === 1 ? t('Yesterday') : t('{n} days ago', { n: days });
+    };
+    const describe = (e) => {
+      const title = courseById(e.courseId)?.title ?? e.courseTitle;
+      return title ? `${eventText[e.type]} ${title}` : eventText[e.type];
     };
 
-    // Student: ask the admin to open a course. It arrives in the admin's Messages.
-    const requestAccess = (course) => {
-      setMessages((list) => [{ id: crypto.randomUUID(), name: student.name, text: `Asked for access: ${course.title}`, time: 'Just now' }, ...list]);
-      showToast(t('Request sent. You can watch it once the admin gives you access.'));
-    };
-
-    // Student: send a payment slip for a course. The admin sees it on the Students page.
-    // Upload slip.raw to your storage here; slip.url is an in-browser link that lasts until reload.
-    const submitPayment = ({ courseId, slip, amount, reference }) => {
-      const date = new Date().toISOString().slice(0, 10);
-      setPayments((list) => [{ id: crypto.randomUUID(), studentId: currentId, courseId, slip, amount, reference, date, status: 'pending' }, ...list]);
-      setMessages((list) => [{ id: crypto.randomUUID(), name: student.name, text: `Sent a payment slip: ${titleOf(courseId)}`, time: 'Just now' }, ...list]);
-      showToast(t('Slip sent. The admin will check it and open the course for you.'));
-    };
-
-    // Admin: approve a slip (gives access to its course) or reject it.
-    const reviewPayment = (id, approve) => {
-      const pay = payments.find((p) => p.id === id);
-      setPayments((list) => list.map((p) => (p.id === id ? { ...p, status: approve ? 'approved' : 'rejected' } : p)));
-      if (approve) {
-        const target = students.find((s) => s.id === pay.studentId);
-        if (!target.access.includes(pay.courseId)) setAccess(target.id, [...target.access, pay.courseId]);
-        else showToast(t('Payment approved.'));
-      } else {
-        showToast(t('Payment slip rejected.'));
+    // Runs a backend call. Shows `done` or the error as a toast; resolves to true when it worked.
+    const run = async (work, done) => {
+      try {
+        await work();
+        if (done) showToast(done);
+        return true;
+      } catch (error) {
+        showToast(t(api.errorText(error)));
+        return false;
       }
     };
 
-    const continueCourse = (course) => {
-      const progress = Math.min(100, course.progress + 5);
-      updateStudent(currentId, (s) => ({ progress: { ...s.progress, [course.id]: progress } }));
-      showToast(progress === 100 ? t('{title} is complete.', { title: t(course.title) }) : t('{title}: progress is now {p}%.', { title: t(course.title), p: progress }));
-    };
+    // ---------- student ----------
+    const myCourses = student
+      ? courses
+          .filter((c) => student.access.includes(c.id))
+          .map((c) => {
+            const progress = student.progress?.[c.id] ?? 0;
+            return { ...c, progress, position: student.position?.[c.id] ?? 0, status: statusFor(progress) };
+          })
+      : [];
+    const myEvents = student ? newest(events) : [];
+    const activity = myEvents.map((e) => ({ id: e.id, icon: eventIcon[e.type] ?? 'calendar', text: describe(e), time: ago(e.createdAt) }));
+    const notifications = myEvents.filter((e) => newsTypes.includes(e.type)).map((e) => ({ id: e.id, text: describe(e), time: ago(e.createdAt) }));
+    // Seconds watched: the furthest point reached in each course.
+    const watchedSeconds = myCourses.reduce((sum, c) => sum + c.position, 0);
 
-    // titleSi and descriptionSi are optional Sinhala versions, used when the site is in Sinhala.
-    // Upload fields.thumbFile and fields.videoFile to your storage here; thumb and video are
-    // in-browser links that only last until the page is reloaded.
-    const addCourse = ({ titleSi, descriptionSi, thumbFile, videoFile, ...fields }) => {
-      const similar = courses.find((c) => c.category === fields.category);
-      addWords({ [fields.title]: titleSi, [fields.description]: descriptionSi });
-      setCourses([...courses, { ...fields, id: crypto.randomUUID(), rating: null, students: '0', image: similar.image, badge: similar.badge }]);
-      showToast(t('"{title}" added. It now shows on the Courses page until you reload.', { title: (lang === 'si' && titleSi?.trim()) || fields.title }));
-    };
+    // ---------- admin ----------
+    const studentById = (id) => students.find((s) => s.id === id);
+    const recent = newest(events)
+      .filter((e) => ['access', 'approved', 'signup'].includes(e.type))
+      .map((e) => ({
+        id: e.id,
+        name: e.studentName,
+        photo: studentById(e.studentId)?.photo ?? null,
+        text: e.type === 'signup' ? t('Created an account') : t('Enrolled in {course}', { course: t(courseById(e.courseId)?.title ?? e.courseTitle) }),
+        time: ago(e.createdAt),
+      }));
+    // Contact messages plus course requests and slips, newest first.
+    const inbox = newest([
+      ...messages.map((m) => ({ id: m.id, name: m.name, email: m.email, createdAt: m.createdAt, text: m.subject ? `${m.subject}: ${m.message}` : m.message })),
+      ...requests.map((r) => ({ id: r.id, name: r.name, createdAt: r.createdAt, text: `Asked for access: ${r.courseTitle}` })),
+      ...payments.map((p) => ({ id: p.id, name: p.studentName, createdAt: p.createdAt, text: `Sent a payment slip: ${p.courseTitle}` })),
+    ]).map((m) => ({ ...m, time: ago(m.createdAt) }));
+    const pending = requests.filter((r) => r.status === 'pending').length + payments.filter((p) => p.status === 'pending').length;
 
-    // Admin: create a student account, optionally with course access straight away.
-    const addStudent = ({ name, email, access }) => {
-      setStudents((list) => [...list, { id: crypto.randomUUID(), name, email, photo: null, access, progress: {} }]);
-      setEnrollments((list) => [{ id: crypto.randomUUID(), name, course: access.length ? t('{n} courses', { n: access.length }) : 'New account', time: 'Just now', photo: null }, ...list]);
-      const count = access.length === courses.length ? t('All courses') : access.length === 1 ? t('1 course') : t('{n} courses', { n: access.length });
-      showToast(t('{name} added. Access: {count}.', { name, count }));
-    };
-
-    // Called by the Create account page. New accounts start with no course access.
-    // Send these fields to your API here to make real accounts.
-    const register = ({ name, email }) => {
-      const id = crypto.randomUUID();
-      setStudents((list) => [...list, { id, name, email, photo: null, access: [], progress: {} }]);
-      setCurrentId(id);
-      setActivity([{ id: crypto.randomUUID(), icon: 'check', text: 'Created your account', time: 'Just now' }]);
-      setEnrollments((list) => [{ id: crypto.randomUUID(), name, course: 'New account', time: 'Just now', photo: null }, ...list]);
-      showToast(t('Welcome, {name}! Your account is ready.', { name: name.split(' ')[0] }));
+    // Admin approve/decline helpers share these checks.
+    const review = (item, approve, call, approvedText, declinedText) => {
+      const target = studentById(item.studentId);
+      if (!target) return run(() => Promise.reject(new Error('Student account not found')));
+      return run(
+        () => call(item, approve, target, courseById(item.courseId)),
+        approve ? t('{name} can now open {title}.', { name: firstName(target.name), title: t(item.courseTitle) }) : t(declinedText),
+      );
     };
 
     return {
-      courses, students, student, myCourses, activity, enrollments, messages, payments,
-      myPayments: payments.filter((p) => p.studentId === currentId),
-      totalCourses: sample.totalCourses + courses.length - initialCourses.length,
-      setAccess, requestAccess, submitPayment, reviewPayment, continueCourse, addCourse, addStudent, register,
+      // who is signed in
+      authReady: authUser !== undefined && profile !== undefined,
+      user: profile ?? null,
+      isAdmin,
+      student,
+      // data
+      courses, coursesReady, courseById,
+      myCourses, activity, notifications, watchedSeconds,
+      myRequests: student ? requests : [],
+      myPayments: student ? newest(payments) : [],
+      students, studentById, requests: newest(requests), payments: newest(payments), recent, inbox, pending, dailyStats,
+
+      // ---------- accounts ----------
+      // register and login resolve to the error text, or '' when it worked.
+      register: async (form) => {
+        try {
+          await api.register(form);
+          showToast(t('Welcome, {name}! Your account is ready.', { name: firstName(form.name) }));
+          return '';
+        } catch (error) {
+          return api.errorText(error);
+        }
+      },
+      login: async (email, password) => {
+        try {
+          await api.login(email, password);
+          return '';
+        } catch (error) {
+          return api.errorText(error);
+        }
+      },
+      logout: () => run(() => api.logout()),
+      resetPassword: (email) => run(() => api.resetPassword(email), t('Password reset email sent to {email}.', { email })),
+      updateProfile: (fields) => run(() => api.updateProfile(profile.id, fields), t('Profile saved.')),
+
+      // ---------- admin ----------
+      addStudent: (form) => {
+        const n = form.access.length;
+        const count = n === courses.length ? t('All courses') : n === 1 ? t('1 course') : t('{n} courses', { n });
+        return run(() => api.addStudent(form, courses), t('{name} added. Access: {count}.', { name: form.name, count }));
+      },
+      setAccess: (studentId, ids) => {
+        const target = studentById(studentId);
+        return run(() => api.setAccess(target, ids, courses), t('{name} can now open {n} of {total} courses.', { name: firstName(target.name), n: ids.length, total: courses.length }));
+      },
+      reviewRequest: (id, approve) => review(requests.find((r) => r.id === id), approve, api.reviewRequest, null, 'Request declined.'),
+      reviewPayment: (id, approve) => review(payments.find((p) => p.id === id), approve, api.reviewPayment, null, 'Payment slip rejected.'),
+      saveCourse: (input) => run(() => api.saveCourse(input), t(input.id ? '"{title}" saved.' : '"{title}" added.', { title: input.fields.title })),
+      deleteCourse: (target) => run(() => api.deleteCourse(target.id), t('"{title}" deleted.', { title: t(target.title) })),
+      addSampleCourses: () => run(() => api.addSampleCourses(), t('Sample courses added.')),
+
+      // ---------- student ----------
+      requestAccess: (target, details) =>
+        run(() => api.requestAccess(student, target, details), t('Request sent. You can watch it once the admin gives you access.')),
+      submitPayment: (courseId, details) =>
+        run(() => api.submitPayment(student, courseById(courseId), details), t('Slip sent. The admin will check it and open the course for you.')),
+      getVideo: api.getVideo,
+      // Called by the video player. Failures stay quiet so watching is never interrupted.
+      saveProgress: (target, percent, seconds) => student && api.saveProgress(student, target, percent, seconds).catch(console.error),
+      countView: () => api.countView().catch(console.error),
+
+      // ---------- public ----------
+      sendMessage: (form) => run(() => api.sendMessage(form)),
+
       openModal: (content) => setModal({ content }),
       openDrawer: (content) => setModal({ content, side: true }),
       closeModal, showToast,
     };
-  }, [courses, students, currentId, activity, enrollments, messages, payments, closeModal, t, lang, addWords]);
+  }, [authUser, profile, role, courses, coursesReady, students, requests, payments, events, messages, dailyStats, closeModal, t]);
 
   return (
     <AppContext.Provider value={value}>

@@ -1,6 +1,6 @@
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import DashboardLayout from '../../components/DashboardLayout.jsx';
-import { Avatar } from '../../components/dashboardParts.jsx';
+import { Avatar, Loading } from '../../components/dashboardParts.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { useLang } from '../../i18n/LangContext.jsx';
@@ -42,6 +42,11 @@ function Profile() {
 
 export default function StudentLayout() {
   const { t } = useLang();
+  const { authReady, student, isAdmin, logout, notifications } = useApp();
+  if (!authReady) return <Loading />;
+  if (isAdmin) return <Navigate to="/admin" replace />;
+  // Signed out: the dashboard needs an account first.
+  if (!student) return <Navigate to="/register" replace />;
   return (
     <DashboardLayout
       id="stu"
@@ -50,11 +55,12 @@ export default function StudentLayout() {
       background={background}
       placeholder="Search for courses..."
       alertsPath="/dashboard/notifications"
-      alertCount={2}
+      alertCount={notifications.length}
       profile={<Profile />}
       searchPaths={['/dashboard', '/dashboard/courses']}
       searchHome="/dashboard/courses"
       langSwitch
+      onLogout={logout}
     />
   );
 }

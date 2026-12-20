@@ -1,42 +1,92 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
 import { useLang } from '../i18n/LangContext.jsx';
-import { courseImage, levels } from '../data/courses.js';
+import { categories as baseCategories, courseImage, levels } from '../data/courses.js';
+import { checkFile, MAX_IMAGE_MB, MAX_VIDEO_MB } from '../lib/cloudinary.js';
 import Icon from './Icon.jsx';
 import { PaymentDrawer } from './payments.jsx';
+import { RequestDrawer } from './requests.jsx';
+import ProtectedVideo from './Watermark.jsx';
 
+// Log in with email and password, or ask for a password reset email.
 export function LoginModal() {
   const navigate = useNavigate();
-  const { closeModal } = useApp();
+  const { closeModal, login, resetPassword } = useApp();
   const { t } = useLang();
+  const [mode, setMode] = useState('login');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState('');
+
   const open = (path) => {
     closeModal();
     navigate(path);
   };
-  // Replace these two buttons with your real sign-in form.
+  const onLogin = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    const form = new FormData(event.currentTarget);
+    const problem = await login(form.get('email').trim(), form.get('password'));
+    setBusy(false);
+    if (problem) setError(problem);
+    else open('/dashboard'); // admins are sent on to /admin
+  };
+  const onReset = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    if (await resetPassword(email.trim())) closeModal();
+    setBusy(false);
+  };
+
+  if (mode === 'reset') {
+    return (
+      <form onSubmit={onReset}>
+        <h2>{t('Reset your password')}</h2>
+        <p>{t('Enter your email and we will send you a link to choose a new password.')}</p>
+        <label>{t('Email address')}<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <button className="btn" disabled={busy}>{t(busy ? 'Sending...' : 'Send reset link')}</button>
+        <p className="m-alt"><button type="button" className="s-link" onClick={() => setMode('login')}>{t('Back to log in')}</button></p>
+      </form>
+    );
+  }
   return (
-    <>
+    <form onSubmit={onLogin}>
       <h2>{t('Welcome to Everything Practically')}</h2>
-      <p>{t("Accounts aren't connected in this preview, so pick a dashboard to open.")}</p>
-      <button className="btn" onClick={() => open('/dashboard')}>{t('Continue as Student')}</button>
-      <button className="btn alt" onClick={() => open('/admin')}>{t('Continue as Admin')}</button>
-      <p className="m-alt">{t('New student?')} <button className="s-link" onClick={() => open('/register')}>{t('Create an account')}</button></p>
-    </>
+      <p>{t('Log in to watch your courses.')}</p>
+      <label>{t('Email address')}<input name="email" type="email" required autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} /></label>
+      <label>{t('Password')}<input name="password" type="password" required autoComplete="current-password" onChange={() => setError('')} /></label>
+      {error && <p className="m-error" role="alert">{t(error)}</p>}
+      <button className="btn" disabled={busy}>{t(busy ? 'Logging in...' : 'Log in')}</button>
+      <p className="m-alt">
+        <button type="button" className="s-link" onClick={() => setMode('reset')}>{t('Forgot password?')}</button>
+        {' · '}{t('New student?')} <button type="button" className="s-link" onClick={() => open('/register')}>{t('Create an account')}</button>
+      </p>
+    </form>
   );
 }
 
 export function CourseModal({ course }) {
   const navigate = useNavigate();
-  const { closeModal, openDrawer, student, requestAccess } = useApp();
+  const { closeModal, openModal, openDrawer, student, isAdmin, myRequests } = useApp();
   const { t } = useLang();
   // Only the admin can open a course for a student; students can ask for it here.
-  const hasAccess = student.access.includes(course.id);
-  const onClick = () => {
+  const hasAccess = !!student?.access.includes(course.id);
+  const asked = myRequests.some((r) => r.courseId === course.id && r.status === 'pending');
+  const go = (path, state) => {
     closeModal();
-    if (hasAccess) navigate('/dashboard/courses');
-    else requestAccess(course);
+    navigate(path, { state });
   };
+  if (!student && !isAdmin) {
+    return (
+      <>
+        <h2>{t(course.title)}</h2>
+        <p>{t('Create a free account first to view this course.')}</p>
+        <button className="btn" onClick={() => go('/register', { courseId: course.id })}>{t('Sign up')}</button>
+        <p className="m-alt">{t('Already have an account?')} <button className="s-link" onClick={() => openModal(<LoginModal />)}>{t('Log in')}</button></p>
+      </>
+    );
+  }
   return (
     <>
       <div className="im" style={{ backgroundImage: `url(${courseImage(course)})` }} />
@@ -45,17 +95,21 @@ export function CourseModal({ course }) {
       <div className="tags">
         <span>{t(course.category)}</span>
         <span>{t(course.level)}</span>
-        {course.rating && <span>★ {course.rating}</span>}
-        {course.rating && <span>{t('{n} students', { n: course.students })}</span>}
+        {course.duration && <span>{course.duration}</span>}
+        {course.enrolled > 0 && <span>{t('{n} students', { n: course.enrolled })}</span>}
       </div>
-      {!hasAccess && <p className="m-lock"><Icon name="lock" />{t('The admin gives access to course videos. Ask for access and you will see it in your dashboard.')}</p>}
-      {hasAccess ? (
-        <button className="btn" onClick={onClick}>{t('Go to my courses')}</button>
+      {isAdmin ? (
+        <button className="btn" onClick={() => go('/admin/courses')}>{t('Open in admin')}</button>
+      ) : hasAccess ? (
+        <button className="btn" onClick={() => go('/dashboard/courses')}>{t('Go to my courses')}</button>
       ) : (
-        <div className="m-acts">
-          <button className="btn" onClick={() => openDrawer(<PaymentDrawer courseId={course.id} />)}><Icon name="upload" />{t('Upload payment slip')}</button>
-          <button className="btn alt" onClick={onClick}>{t('Request access')}</button>
-        </div>
+        <>
+          <p className="m-lock"><Icon name="lock" />{t('The admin gives access to course videos. Ask for access and you will see it in your dashboard.')}</p>
+          <div className="m-acts">
+            <button className="btn" disabled={asked} onClick={() => openDrawer(<RequestDrawer course={course} />)}>{t(asked ? 'Request sent' : 'Request access')}</button>
+            <button className="btn alt" onClick={() => openDrawer(<PaymentDrawer courseId={course.id} />)}><Icon name="upload" />{t('Upload payment slip')}</button>
+          </div>
+        </>
       )}
     </>
   );
@@ -83,13 +137,30 @@ export function FaqModal() {
   );
 }
 
-const readForm = (event) => {
-  event.preventDefault();
-  return Object.fromEntries(new FormData(event.currentTarget));
-};
+// Asks before something is deleted.
+export function ConfirmModal({ title, text, action, onConfirm }) {
+  const { closeModal } = useApp();
+  const { t } = useLang();
+  const [busy, setBusy] = useState(false);
+  const confirm = async () => {
+    setBusy(true);
+    await onConfirm();
+    closeModal();
+  };
+  return (
+    <>
+      <h2>{title}</h2>
+      <p>{text}</p>
+      <div className="m-acts">
+        <button className="btn btn--danger" disabled={busy} onClick={confirm}>{action}</button>
+        <button className="btn alt" disabled={busy} onClick={closeModal}>{t('Cancel')}</button>
+      </div>
+    </>
+  );
+}
 
 // "1:05:09" or "4:09" from a number of seconds
-const clock = (sec) => {
+export const clock = (sec) => {
   const s = Math.round(sec);
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
@@ -98,50 +169,80 @@ const clock = (sec) => {
 };
 const megabytes = (bytes) => `${(bytes / 1048576).toFixed(1)} MB`;
 
-// A picked file plus a link the browser can show it from.
-function useFile() {
+// A picked file plus a link the browser can show it from. Too-big files are refused with a message.
+function useFile(kind) {
   const [file, setFile] = useState(null);
+  const [error, setError] = useState('');
   const pick = (next) => {
+    if (!next) return;
+    const problem = checkFile(next, kind);
+    setError(problem ?? '');
+    if (problem) return;
     if (file) URL.revokeObjectURL(file.url);
-    setFile(next ? { raw: next, url: URL.createObjectURL(next) } : null);
+    setFile({ raw: next, url: URL.createObjectURL(next) });
   };
-  return [file, pick];
+  useEffect(() => () => file && URL.revokeObjectURL(file.url), [file]);
+  return [file, pick, error];
 }
 
-// Side panel for adding a course: 1. thumbnail, 2. video (opens once a thumbnail is in), 3. details.
-export function AddCourseDrawer() {
-  const { courses, addCourse, closeModal } = useApp();
+function UploadBar({ label, percent }) {
+  return (
+    <div className="upl" role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+      <span>{label}</span><b>{percent}%</b>
+      <i><i style={{ width: `${percent}%` }} /></i>
+    </div>
+  );
+}
+
+// Side panel to add a course (thumbnail, then video, then details) or edit one (`course` given).
+// When editing, new files are optional and replace the old ones.
+export function CourseDrawer({ course }) {
+  const { courses, saveCourse, closeModal } = useApp();
   const { t } = useLang();
-  const [thumb, setThumb] = useFile();
-  const [video, setVideo] = useFile();
-  const [duration, setDuration] = useState('');
-  const categories = [...new Set(courses.map((c) => c.category))];
-  const ready = thumb && video;
+  const editing = !!course;
+  const [thumb, setThumb, thumbError] = useFile('image');
+  const [video, setVideo, videoError] = useFile('video');
+  const [duration, setDuration] = useState(course?.duration ?? '');
+  const [progress, setProgress] = useState(null); // { thumb, video } while uploading
+  const categories = [...new Set([...baseCategories, ...courses.map((c) => c.category)])];
+  const shownThumb = thumb?.url ?? (editing ? courseImage(course) : null);
+  const ready = editing || (thumb && video);
+  const busy = progress !== null;
 
   const pickVideo = (file) => { setDuration(''); setVideo(file); };
-  const onSubmit = (event) => {
-    if (!ready) { event.preventDefault(); return; }
-    // The links stay alive after the panel closes, because the new course now uses them.
-    addCourse({ ...readForm(event), thumbFile: thumb.raw, videoFile: video.raw, thumb: thumb.url, video: video.url, duration });
-    closeModal();
+  const onSubmit = async (event) => {
+    event.preventDefault();
+    if (!ready || busy) return;
+    const form = Object.fromEntries(new FormData(event.currentTarget));
+    const fields = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()]));
+    setProgress({ thumb: thumb ? 0 : null, video: video ? 0 : null });
+    const ok = await saveCourse({
+      id: course?.id,
+      fields: { ...fields, duration },
+      thumbFile: thumb?.raw,
+      videoFile: video?.raw,
+      onProgress: (part, p) => setProgress((now) => ({ ...now, [part]: p })),
+    });
+    if (ok) closeModal();
+    else setProgress(null);
   };
 
   return (
     <form className="dw" onSubmit={onSubmit}>
       <header className="dw__head">
-        <h2>{t('Add new course')}</h2>
-        <p>{t('Add the thumbnail first, then upload the video.')}</p>
+        <h2>{t(editing ? 'Edit course' : 'Add new course')}</h2>
+        <p>{t(editing ? 'Change the details. Add a new file only if you want to replace it.' : 'Add the thumbnail first, then upload the video.')}</p>
       </header>
 
-      <div className="dw__body">
+      <fieldset className="dw__body" disabled={busy}>
         <section className="dw__step">
           <h3><i>1</i>{t('Thumbnail')}</h3>
-          {thumb ? (
+          {shownThumb ? (
             <div className="up up--done">
-              <img src={thumb.url} alt="" />
+              <img src={shownThumb} alt="" />
               <div className="up__bar">
-                <span>{thumb.raw.name}</span>
-                <label className="up__change">{t('Change')}<input type="file" accept="image/*" onChange={(e) => e.target.files[0] && setThumb(e.target.files[0])} /></label>
+                <span>{thumb?.raw.name ?? t('Current thumbnail')}</span>
+                <label className="up__change">{t('Change')}<input type="file" accept="image/*" onChange={(e) => setThumb(e.target.files[0])} /></label>
               </div>
             </div>
           ) : (
@@ -149,65 +250,142 @@ export function AddCourseDrawer() {
               <input type="file" accept="image/*" onChange={(e) => setThumb(e.target.files[0])} />
               <span className="up__icon"><Icon name="image" /></span>
               <b>{t('Choose a thumbnail')}</b>
-              <small>{t('JPG or PNG, 16:9 looks best')}</small>
+              <small>{t('JPG or PNG, 16:9 looks best')} · {t('up to {n} MB', { n: MAX_IMAGE_MB })}</small>
             </label>
           )}
+          {thumbError && <p className="up__err" role="alert">{t(thumbError, { n: MAX_IMAGE_MB })}</p>}
         </section>
 
-        <section className={`dw__step${thumb ? '' : ' is-locked'}`}>
+        <section className={`dw__step${shownThumb ? '' : ' is-locked'}`}>
           <h3><i>2</i>{t('Video')}</h3>
           {video ? (
             <div className="up up--done">
-              <video src={video.url} poster={thumb?.url} controls preload="metadata" onLoadedMetadata={(e) => setDuration(clock(e.currentTarget.duration))} />
+              <video src={video.url} poster={shownThumb} controls preload="metadata" onLoadedMetadata={(e) => setDuration(clock(e.currentTarget.duration))} />
               <div className="up__bar">
                 <span>{video.raw.name} · {megabytes(video.raw.size)}{duration && ` · ${duration}`}</span>
-                <label className="up__change">{t('Change')}<input type="file" accept="video/*" onChange={(e) => e.target.files[0] && pickVideo(e.target.files[0])} /></label>
+                <label className="up__change">{t('Change')}<input type="file" accept="video/*" onChange={(e) => pickVideo(e.target.files[0])} /></label>
               </div>
             </div>
           ) : (
-            <label className="up" aria-disabled={!thumb}>
-              <input type="file" accept="video/*" disabled={!thumb} onChange={(e) => pickVideo(e.target.files[0])} />
+            <label className="up" aria-disabled={!shownThumb}>
+              <input type="file" accept="video/*" disabled={!shownThumb} onChange={(e) => pickVideo(e.target.files[0])} />
               <span className="up__icon"><Icon name="upload" /></span>
-              <b>{thumb ? t('Choose a video') : t('Add a thumbnail first')}</b>
-              <small>{t('MP4, WebM or MOV')}</small>
+              <b>{!shownThumb ? t('Add a thumbnail first') : t(editing && course.hasVideo ? 'Replace the video' : 'Choose a video')}</b>
+              <small>{t('MP4, WebM or MOV')} · {t('up to {n} MB', { n: MAX_VIDEO_MB })}</small>
             </label>
           )}
+          {videoError && <p className="up__err" role="alert">{t(videoError, { n: MAX_VIDEO_MB })}</p>}
         </section>
 
         <section className="dw__step">
           <h3><i>3</i>{t('Course details')}</h3>
-          <label>{t('Course title')}<input name="title" required /></label>
-          <label>{t('Short description')}<input name="description" required /></label>
+          <label>{t('Course title')}<input name="title" required defaultValue={course?.title} /></label>
+          <label>{t('Short description')}<input name="description" required defaultValue={course?.description} /></label>
           {/* Optional: shown instead of the title and description when the site is in Sinhala */}
-          <label>{t('Sinhala title (optional)')}<input name="titleSi" lang="si" placeholder="උදා: ඡායාරූප සංස්කරණය" /></label>
-          <label>{t('Sinhala description (optional)')}<input name="descriptionSi" lang="si" /></label>
+          <label>{t('Sinhala title (optional)')}<input name="titleSi" lang="si" placeholder="උදා: ඡායාරූප සංස්කරණය" defaultValue={course?.titleSi} /></label>
+          <label>{t('Sinhala description (optional)')}<input name="descriptionSi" lang="si" defaultValue={course?.descriptionSi} /></label>
           <div className="dw__row">
-            <label>{t('Category')}<select name="category">{categories.map((c) => <option key={c} value={c}>{t(c)}</option>)}</select></label>
-            <label>{t('Level')}<select name="level">{levels.map((l) => <option key={l} value={l}>{t(l)}</option>)}</select></label>
+            <label>
+              {t('Category')}
+              <input name="category" list="course-categories" required defaultValue={course?.category ?? categories[0]} />
+              <datalist id="course-categories">{categories.map((c) => <option key={c} value={c}>{t(c)}</option>)}</datalist>
+            </label>
+            <label>{t('Level')}<select name="level" defaultValue={course?.level}>{levels.map((l) => <option key={l} value={l}>{t(l)}</option>)}</select></label>
           </div>
-          <p className="dw__note">{t('This preview keeps files only until the page is reloaded.')}</p>
         </section>
-      </div>
+      </fieldset>
 
       <footer className="dw__foot">
-        {!ready && <small>{t('Add a thumbnail and a video to publish.')}</small>}
+        {busy ? (
+          <div className="upl-list">
+            {progress.thumb !== null && <UploadBar label={t('Uploading thumbnail')} percent={progress.thumb} />}
+            {progress.video !== null && <UploadBar label={t('Uploading video')} percent={progress.video} />}
+            {progress.thumb === null && progress.video === null && <small>{t('Saving...')}</small>}
+          </div>
+        ) : (
+          !ready && <small>{t('Add a thumbnail and a video to publish.')}</small>
+        )}
         <div>
-          <button type="button" className="btn alt" onClick={closeModal}>{t('Cancel')}</button>
-          <button className="btn" disabled={!ready}>{t('Publish course')}</button>
+          <button type="button" className="btn alt" onClick={closeModal} disabled={busy}>{t('Cancel')}</button>
+          <button className="btn" disabled={!ready || busy}>{t(busy ? 'Saving...' : editing ? 'Save changes' : 'Publish course')}</button>
         </div>
       </footer>
     </form>
   );
 }
 
-// Plays a course video; courses with no video show their thumbnail instead.
+// Plays a course video. The link is fetched only now, and Firestore gives it only to the admin
+// and to students with access. Students continue where they stopped, and their progress is saved.
 export function VideoModal({ course }) {
   const { t } = useLang();
+  const { getVideo, saveProgress, countView, student, user } = useApp();
+  const [state, setState] = useState({ status: course.hasVideo ? 'loading' : 'none' });
+  // The element stays here after the pop-up closes, so the last position can still be saved.
+  const player = useRef(null);
+  const keepPlayer = (el) => { if (el) player.current = el; };
+  const lastSave = useRef(Date.now());
+  const counted = useRef(false);
+
+  useEffect(() => {
+    if (!course.hasVideo) return undefined;
+    let live = true;
+    getVideo(course.id)
+      .then((video) => live && setState(video ? { status: 'ready', url: video.url } : { status: 'none' }))
+      .catch(() => live && setState({ status: 'locked' }));
+    return () => { live = false; };
+  }, [course.id, course.hasVideo, getVideo]);
+
+  // Saves at most every 15 seconds while playing, and always on pause, end and close.
+  const report = (force) => {
+    const v = player.current;
+    if (!student || !v?.duration || !v.currentTime) return;
+    if (!force && Date.now() - lastSave.current < 15000) return;
+    lastSave.current = Date.now();
+    const percent = v.currentTime >= v.duration - 3 ? 100 : Math.floor((v.currentTime / v.duration) * 100);
+    saveProgress(course, percent, v.currentTime);
+  };
+  const reportRef = useRef(report);
+  reportRef.current = report;
+  useEffect(() => () => reportRef.current(true), []);
+
+  const onLoaded = (e) => {
+    const v = e.currentTarget;
+    if (course.position > 5 && course.position < v.duration - 5) v.currentTime = course.position;
+  };
+  const onPlay = () => {
+    if (counted.current || !student) return;
+    counted.current = true;
+    countView();
+  };
+
+  const poster = courseImage(course);
   return (
     <div className="vm">
-      {course.video
-        ? <video src={course.video} poster={courseImage(course)} controls autoPlay />
-        : <div className="vm__none" style={{ backgroundImage: `url(${courseImage(course)})` }}><span>{t('No video uploaded yet.')}</span></div>}
+      {state.status === 'ready' ? (
+        <ProtectedVideo viewer={user} videoRef={player}>
+        <video
+          ref={keepPlayer}
+          src={state.url}
+          poster={poster}
+          controls
+          autoPlay
+          playsInline
+          controlsList="nodownload nofullscreen noremoteplayback"
+          disablePictureInPicture
+          disableRemotePlayback
+          onContextMenu={(e) => e.preventDefault()}
+          onLoadedMetadata={onLoaded}
+          onPlay={onPlay}
+          onTimeUpdate={() => report(false)}
+          onPause={() => report(true)}
+          onEnded={() => report(true)}
+        />
+        </ProtectedVideo>
+      ) : (
+        <div className="vm__none" style={{ backgroundImage: `url(${poster})` }}>
+          <span>{t({ loading: 'Loading video...', none: 'No video uploaded yet.', locked: 'You do not have access to this video.' }[state.status])}</span>
+        </div>
+      )}
       <h2>{t(course.title)}</h2>
       <p>{t(course.category)} · {t(course.level)}{course.duration && ` · ${course.duration}`}</p>
     </div>

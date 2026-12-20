@@ -1647,13 +1647,51 @@ dialog.drawer .dl .x {
 dialog:has(.vm) {
   width: min(820px, calc(100vw - 32px));
 }
-.vm video,
+.vm__stage,
 .vm__none {
   display: block;
   width: calc(100% + 48px);
   aspect-ratio: 16/9;
   margin: -24px -24px 18px;
   background: #000 center/cover;
+}
+/* The stage holds the video and the moving watermark; it, not the video, goes full screen. */
+.vm__stage {
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.vm__stage video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  object-fit: contain;
+}
+.vm__stage:fullscreen {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  aspect-ratio: auto;
+}
+.vm__full {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: #04110acc;
+  cursor: pointer;
+}
+.vm__full:hover,
+.vm__full:focus-visible {
+  background: #0b7a3e;
 }
 .vm__none {
   position: relative;
@@ -2159,4 +2197,245 @@ dialog:has(.vm) {
   .sub > header {
     flex-wrap: wrap;
   }
+}
+
+/* ---------- Course requests ---------- */
+.rq__course img {
+  flex: none;
+  width: 84px;
+  aspect-ratio: 16/9;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.dl textarea {
+  width: 100%;
+  margin-top: 5px;
+  padding: 10px 12px;
+  border: 1px solid #d3f2dc;
+  border-radius: 10px;
+  font-size: 16px;
+  background: #fff;
+  resize: vertical;
+}
+.dl .m-acts .btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.rq__row {
+  align-items: flex-start;
+}
+.rq__row .slp__who {
+  flex: 0 0 220px;
+}
+.rq__info {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+  gap: 6px 24px;
+  margin: 0;
+  font-size: 13px;
+}
+.rq__info dt {
+  color: #5b7b69;
+  font-size: 12px;
+}
+.rq__info dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.rq__addr {
+  grid-column: 1 / -1;
+}
+@media (max-width: 1100px) {
+  .rq__row {
+    flex-wrap: wrap;
+  }
+  .rq__row .slp__who {
+    flex: 1;
+  }
+  .rq__info {
+    order: 3;
+    flex-basis: 100%;
+    padding-left: 54px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .rq__row .slp__acts,
+  .rq__row > .pst {
+    order: 2;
+  }
+}
+@media (max-width: 700px) {
+  .rq__info {
+    padding-left: 0;
+    grid-template-columns: 1fr;
+  }
+  .rq__row .slp__acts,
+  .rq__row > .pst {
+    order: 4;
+    margin-left: 0;
+  }
+}
+/* Sign-up page: note when coming from a course */
+.r-course {
+  margin: -6px 0 18px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #eaf8ef;
+  color: #127a31;
+  font-size: 14px;
+  font-weight: 500;
+}
+.rq__row > img,
+.rq__row > .av {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.rq__row > .av {
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+}
+.s-form .s-input textarea[name='address'] {
+  min-height: 84px;
+}
+
+/* ---------- Backend states: setup, loading, errors, uploads ---------- */
+.setup {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f5fcf7;
+}
+.setup__card {
+  max-width: 560px;
+  padding: 32px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 2px 6px #0b1f1210, 0 24px 48px #0b1f121f;
+  line-height: 1.6;
+}
+.setup__card h1 {
+  margin: 14px 0 8px;
+  font-size: 26px;
+}
+.setup__card ul {
+  margin: 12px 0 16px 20px;
+}
+.setup__card code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #eaf8ef;
+  font-size: 0.92em;
+}
+.loading {
+  min-height: 60vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #5b7b69;
+  font-size: 15px;
+}
+.loading__spin {
+  width: 22px;
+  height: 22px;
+  border: 3px solid #d3f0dc;
+  border-top-color: #1db44a;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.dl .m-error,
+.up__err {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fdecec;
+  color: #b4232a;
+  font-size: 14px;
+}
+fieldset.dw__body {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+fieldset.dw__body:disabled {
+  opacity: 0.7;
+}
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.btn--danger,
+.dl .btn--danger {
+  background: #d93a40;
+  box-shadow: none;
+}
+/* Upload progress in the panel footer */
+.upl-list {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.upl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  font-size: 13px;
+  color: #376d64;
+}
+.upl > i {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 99px;
+  background: #e2f6e8;
+  overflow: hidden;
+}
+.upl > i > i {
+  display: block;
+  height: 100%;
+  background: #1db44a;
+  transition: width 0.2s;
+}
+/* Admin course cards: Edit and Delete */
+.yt__acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.yt__acts .btn {
+  flex: 1;
+  height: 34px;
+  font-size: 13px;
+  padding: 0 10px;
+  margin: 0;
+}
+.sub .yt__acts .btn.alt {
+  background: #eefaf2;
+  color: #127a31;
+  box-shadow: none;
+}
+.sub .yt__acts .yt__del {
+  background: transparent;
+  border: 1px solid #f1c4c6;
+  color: #c0343a;
+}
+.yt__new--warn {
+  background: #9a6200;
+}
+.dl .m-alt .s-link + .s-link {
+  margin-left: 4px;
+}
+.lk[href^='mailto'] {
+  font-weight: 500;
 }

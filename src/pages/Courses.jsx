@@ -8,7 +8,7 @@ import { useLang } from '../i18n/LangContext.jsx';
 
 // Courses page: a photo hero with search, then the filterable catalogue.
 export default function Courses() {
-  const { courses } = useApp();
+  const { courses, coursesReady } = useApp();
   const { t, lang } = useLang();
   const { state } = useLocation();
   const [query, setQuery] = useState('');
@@ -80,7 +80,11 @@ export default function Courses() {
           <div className="s-grid">
             {results.map((c) => <CourseCard key={c.id} course={c} />)}
           </div>
-          {results.length === 0 && <p className="s-empty">{t('No courses match. Try another word or category.')}</p>}
+          {results.length === 0 && (
+            <p className="s-empty">
+              {t(!coursesReady ? 'Loading courses...' : courses.length ? 'No courses match. Try another word or category.' : 'No courses yet. Please check back soon.')}
+            </p>
+          )}
         </div>
       </section>
 

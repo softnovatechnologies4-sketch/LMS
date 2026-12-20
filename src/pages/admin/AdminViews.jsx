@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { Avatar, matches, Panel, Row } from '../../components/dashboardParts.jsx';
 import Icon from '../../components/Icon.jsx';
 import { AccessDrawer, AddStudentDrawer } from '../../components/access.jsx';
-import { AddCourseDrawer, VideoModal } from '../../components/modals.jsx';
+import { ConfirmModal, CourseDrawer, VideoModal } from '../../components/modals.jsx';
 import { PayStatus, SlipModal, SlipThumb } from '../../components/payments.jsx';
 import { courseImage } from '../../data/courses.js';
+import { dateOf } from '../../lib/api.js';
 import { useApp } from '../../context/AppContext.jsx';
 import { useLang } from '../../i18n/LangContext.jsx';
 import AnalyticsChart from './AnalyticsChart.jsx';
@@ -12,15 +14,42 @@ import StatCards from './StatCards.jsx';
 
 export function AdminCourses() {
   const { query } = useOutletContext();
-  const { courses, openModal, openDrawer } = useApp();
+  const { courses, coursesReady, openModal, openDrawer, deleteCourse, addSampleCourses } = useApp();
   const { t } = useLang();
+  const [adding, setAdding] = useState(false);
   const shown = courses.filter((c) => matches(query, c.title, c.category, t(c.title), t(c.category)));
+  const addSamples = async () => {
+    setAdding(true);
+    await addSampleCourses();
+    setAdding(false);
+  };
+  const askDelete = (c) =>
+    openModal(
+      <ConfirmModal
+        title={t('Delete "{title}"?', { title: t(c.title) })}
+        text={t('Students lose this course. The files stay in Cloudinary; delete them there if you need the space.')}
+        action={t('Delete course')}
+        onConfirm={() => deleteCourse(c)}
+      />,
+    );
   return (
     <Panel
       title={t('Courses')}
-      empty={!shown.length}
-      action={<button className="btn" onClick={() => openDrawer(<AddCourseDrawer />)}><Icon name="plus" />{t('Add Course')}</button>}
+      empty={courses.length > 0 && !shown.length}
+      action={<button className="btn" onClick={() => openDrawer(<CourseDrawer />)}><Icon name="plus" />{t('Add Course')}</button>}
     >
+      {coursesReady && courses.length === 0 && (
+        <div className="mc-lock">
+          <span><Icon name="book" /></span>
+          <div>
+            <b>{t('No courses yet')}</b>
+            <p>{t('Add your first course, or start with the 8 sample courses (pictures only, add their videos with Edit).')}</p>
+            <div className="mc-lock__acts">
+              <button className="btn" disabled={adding} onClick={addSamples}>{t(adding ? 'Saving...' : 'Add sample courses')}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Video cards: thumbnail with the video length, then the title and details */}
       <div className="yt-grid">
         {shown.map((c) => (
@@ -29,15 +58,19 @@ export function AdminCourses() {
               <img src={courseImage(c)} alt="" loading="lazy" />
               <span className="yt__play"><Icon name="play" /></span>
               {c.duration && <span className="yt__dur">{c.duration}</span>}
-              {!c.rating && <span className="yt__new">{t('New')}</span>}
+              {!c.hasVideo && <span className="yt__new yt__new--warn">{t('No video')}</span>}
             </button>
             <div className="yt__body">
               <img className="yt__logo" src="/img/logo.webp" alt="" />
               <div>
                 <h3>{t(c.title)}</h3>
                 <p>{t(c.category)} · {t(c.level)}</p>
-                <p>{c.rating ? <>{t('{n} students', { n: c.students })} · ★ {c.rating}</> : t('Just added')}</p>
+                <p>{c.enrolled > 0 ? t('{n} students', { n: c.enrolled }) : t('No students yet')}</p>
               </div>
+            </div>
+            <div className="yt__acts">
+              <button className="btn alt" onClick={() => openDrawer(<CourseDrawer course={c} />)}>{t('Edit')}</button>
+              <button className="btn alt yt__del" onClick={() => askDelete(c)} aria-label={t('Delete "{title}"?', { title: t(c.title) })}>{t('Delete')}</button>
             </div>
           </article>
         ))}
@@ -46,10 +79,47 @@ export function AdminCourses() {
   );
 }
 
-// Every student with the courses they can open. "Manage access" opens the side panel.
+// Course requests: the student's name, address, email and NIC for one course.
+function CourseRequests() {
+  const { requests, studentById, courseById, reviewRequest } = useApp();
+  const { t } = useLang();
+  if (!requests.length) return null;
+  const waiting = requests.filter((r) => r.status === 'pending').length;
+  return (
+    <Panel title={<>{t('Course requests')}{waiting > 0 && <span className="pay-count">{waiting}</span>}</>}>
+      <div className="slp">
+        {requests.map((r) => {
+          const who = studentById(r.studentId);
+          const title = courseById(r.courseId)?.title ?? r.courseTitle;
+          return (
+            <div className="slp__row rq__row" key={r.id}>
+              <Avatar name={r.name} photo={who?.photo} />
+              <span className="slp__who"><b>{r.name}</b><small>{t(title)}</small><small>{dateOf(r.createdAt)}</small></span>
+              <dl className="rq__info">
+                <div><dt>{t('Email')}</dt><dd>{r.email}</dd></div>
+                <div><dt>{t('NIC')}</dt><dd>{r.nic}</dd></div>
+                {who?.phone && <div><dt>{t('Phone')}</dt><dd>{who.phone}</dd></div>}
+                <div className="rq__addr"><dt>{t('Address')}</dt><dd>{r.address}</dd></div>
+              </dl>
+              {r.status === 'pending' ? (
+                <span className="slp__acts">
+                  <button className="btn alt" onClick={() => reviewRequest(r.id, false)}>{t('Decline')}</button>
+                  <button className="btn" onClick={() => reviewRequest(r.id, true)}><Icon name="check" />{t('Give access')}</button>
+                </span>
+              ) : (
+                <span className={`pst pst--${r.status === 'approved' ? 'approved' : 'rejected'}`}>{t(r.status === 'approved' ? 'Access given' : 'Declined')}</span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Panel>
+  );
+}
+
 // Payment slips sent by students. Approving one opens that course for the student.
 function PaymentSlips() {
-  const { payments, students, courses, openModal, reviewPayment } = useApp();
+  const { payments, courseById, openModal, reviewPayment } = useApp();
   const { t } = useLang();
   if (!payments.length) return null;
   const waiting = payments.filter((p) => p.status === 'pending').length;
@@ -57,15 +127,14 @@ function PaymentSlips() {
     <Panel title={<>{t('Payment slips')}{waiting > 0 && <span className="pay-count">{waiting}</span>}</>}>
       <div className="slp">
         {payments.map((p) => {
-          const who = students.find((s) => s.id === p.studentId);
-          const course = courses.find((c) => c.id === p.courseId);
+          const title = courseById(p.courseId)?.title ?? p.courseTitle;
           return (
             <div className="slp__row" key={p.id}>
               <button className="slip-th slip-th--btn" onClick={() => openModal(<SlipModal slip={p.slip} />)} aria-label={t('View slip')}>
                 <SlipThumb slip={p.slip} />
               </button>
-              <span className="slp__who"><b>{who.name}</b><small>{t(course.title)}</small></span>
-              <span className="slp__meta">{[p.date, p.amount && `Rs. ${p.amount}`, p.reference].filter(Boolean).join(' · ')}</span>
+              <span className="slp__who"><b>{p.studentName}</b><small>{t(title)}</small></span>
+              <span className="slp__meta">{[dateOf(p.createdAt), p.amount && `Rs. ${p.amount}`, p.reference].filter(Boolean).join(' · ')}</span>
               {p.status === 'pending' ? (
                 <span className="slp__acts">
                   <button className="btn alt" onClick={() => reviewPayment(p.id, false)}>{t('Reject')}</button>
@@ -82,14 +151,16 @@ function PaymentSlips() {
   );
 }
 
+// Every student with the courses they can open. "Manage access" opens the side panel.
 export function Students() {
   const { query } = useOutletContext();
   const { students, courses, openDrawer } = useApp();
   const { t } = useLang();
-  const shown = students.filter((s) => matches(query, s.name, s.email));
+  const shown = [...students].sort((a, b) => a.name.localeCompare(b.name)).filter((s) => matches(query, s.name, s.email, s.phone ?? ''));
   const accessText = (n) => (n === 0 ? t('No access yet') : n === courses.length ? t('All courses') : n === 1 ? t('1 course') : t('{n} courses', { n }));
   return (
     <>
+    <CourseRequests />
     <PaymentSlips />
     <Panel
       title={t('Students')}
@@ -102,7 +173,7 @@ export function Students() {
           return (
             <div className="stl__row" key={s.id}>
               <Avatar name={s.name} photo={s.photo} />
-              <span className="stl__who"><b>{s.name}</b><small>{s.email}</small></span>
+              <span className="stl__who"><b>{s.name}</b><small>{[s.email, s.phone].filter(Boolean).join(' · ')}</small></span>
               <span className="stl__courses">
                 {open.slice(0, 2).map((c) => <em key={c.id}>{t(c.title)}</em>)}
                 {open.length > 2 && <em className="more">+{open.length - 2}</em>}
@@ -129,12 +200,21 @@ export function Analytics() {
 
 export function Messages() {
   const { query } = useOutletContext();
-  const { messages } = useApp();
+  const { inbox } = useApp();
   const { t } = useLang();
-  const shown = messages.filter((m) => matches(query, m.name, m.text, t(m.text)));
+  const shown = inbox.filter((m) => matches(query, m.name, m.text, t(m.text), m.email ?? ''));
   return (
-    <Panel title={t('Messages')} empty={!shown.length}>
-      {shown.map((m) => <Row key={m.id} icon="chat" title={m.name} text={t(m.text)} value={t(m.time)} />)}
+    <Panel title={t('Messages')} empty={inbox.length > 0 && !shown.length}>
+      {inbox.length === 0 && <p className="pay-empty">{t('No messages yet. Messages from the Contact page show up here.')}</p>}
+      {shown.map((m) => (
+        <Row
+          key={m.id}
+          icon="chat"
+          title={m.email ? <>{m.name} · <a className="lk" href={`mailto:${m.email}`}>{m.email}</a></> : m.name}
+          text={t(m.text)}
+          value={m.time}
+        />
+      ))}
     </Panel>
   );
 }

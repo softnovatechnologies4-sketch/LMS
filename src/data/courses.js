@@ -1,6 +1,8 @@
-// The course catalogue. Add, edit or remove courses here.
-// `image` is a file name in public/img, `badge` is the colour of the category label, `duration` is the video length.
-// Courses added in the admin dashboard also carry `thumb` and `video` (links to the uploaded files).
+import { smallImage } from '../lib/cloudinary.js';
+
+// Sample catalogue. The live courses are in Firestore; the admin can copy these in once with
+// "Add sample courses" on the Courses page (they have pictures in public/img but no videos yet).
+// `image` is a file name in public/img, `duration` is the video length.
 const violet = '#22d157, #1fbc4e';
 const soft = '#36de69, #25db5c';
 
@@ -17,5 +19,11 @@ export const courses = [
 
 export const levels = ['Beginner', 'Intermediate', 'Advanced'];
 
-// The picture for a course: an uploaded thumbnail, or a file from public/img.
-export const courseImage = (course) => course.thumb || `/img/${course.image}`;
+// Suggested categories in the Add course panel (the admin can also type a new one).
+export const categories = [...new Set(courses.map((c) => c.category))];
+
+// The picture for a course: an uploaded thumbnail (a smaller copy from Cloudinary), or a file from public/img.
+export const courseImage = (course) => (course.thumb ? smallImage(course.thumb) : `/img/${course.image}`);
+
+// "4:32:10" -> seconds
+export const seconds = (clock = '') => clock.split(':').reduce((sum, part) => sum * 60 + (Number(part) || 0), 0);

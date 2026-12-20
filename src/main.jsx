@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HashRouter } from 'react-router-dom';
+import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { AppProvider } from './context/AppContext.jsx';
 import { LangProvider } from './i18n/LangContext.jsx';
@@ -17,12 +17,12 @@ import './styles/theme.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <HashRouter>
+    <BrowserRouter>
       <LangProvider>
         <AppProvider>
           <App />
         </AppProvider>
       </LangProvider>
-    </HashRouter>
+    </BrowserRouter>
   </StrictMode>,
 );

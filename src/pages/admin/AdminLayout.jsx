@@ -1,6 +1,8 @@
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import DashboardLayout from '../../components/DashboardLayout.jsx';
 import Icon from '../../components/Icon.jsx';
+import { Avatar, Loading } from '../../components/dashboardParts.jsx';
+import { useApp } from '../../context/AppContext.jsx';
 import { useLang } from '../../i18n/LangContext.jsx';
 
 const nav = [
@@ -15,10 +17,14 @@ const nav = [
 
 export default function AdminLayout() {
   const { t, lang } = useLang();
+  const { authReady, isAdmin, user, pending, logout } = useApp();
+  if (!authReady) return <Loading />;
+  // Only accounts with role "admin" in Firestore get in.
+  if (!isAdmin) return <Navigate to={user ? '/dashboard' : '/home'} replace />;
   const profile = (
     <Link className="who" to="/admin/settings">
-      <img src="/img/p-admin.webp" alt="" />
-      <span style={{ display: 'contents' }}>{t('Admin')} <Icon name="chevron" /></span>
+      <Avatar name={user.name || 'Admin'} photo={user.photo} />
+      <span style={{ display: 'contents' }}>{user.name || t('Admin')} <Icon name="chevron" /></span>
     </Link>
   );
   return (
@@ -27,12 +33,13 @@ export default function AdminLayout() {
       nav={nav}
       card={<div className="scard sr2"><b>{lang === 'si' ? <>කළමනාකරණය. දියුණුව.<br /><i>පෙළඹවීම.</i></> : <>Manage. Grow.<br /><i>Inspire.</i></>}</b></div>}
       placeholder="Search anything..."
-      alertsPath="/admin/messages"
-      alertCount={3}
+      alertsPath="/admin/students"
+      alertCount={pending}
       profile={profile}
       searchPaths={['/admin/courses', '/admin/students', '/admin/messages']}
       searchHome="/admin/courses"
       langSwitch
+      onLogout={logout}
     />
   );
 }

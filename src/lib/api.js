@@ -1,0 +1,249 @@
+// Every read and write to the backend lives here, so pages never talk to Firebase directly.
+//
+// Firestore collections (security rules: firestore.rules):
+//   users/{uid}         name, email, phone, address, nic, role ('student'|'admin'), access [courseIds],
+//                       progress {courseId: 0-100}, position {courseId: seconds}, createdAt
+//   courses/{id}        title, titleSi, description, descriptionSi, category, level, duration,
+//                       image (file in public/img) or thumb (Cloudinary link), hasVideo, enrolled, createdAt
+//   courseVideos/{id}   url, publicId. Kept apart so only students with access can read the link.
+//   requests/{id}       studentId, courseId, courseTitle, name, address, email, nic, status, createdAt
+//   payments/{id}       studentId, studentName, courseId, courseTitle, slip {url,name,type}, amount, reference, status, createdAt
+//   events/{id}         type, studentId, studentName, courseId, courseTitle, createdAt
+//                       (activity feed, notifications and the admin's recent list)
+//   messages/{id}       name, email, subject, message, createdAt (Contact page)
+//   dailyStats/{date}   views (videos started that day)
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
+import {
+  arrayUnion,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  increment,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { courses as sampleCourses } from '../data/courses.js';
+import { auth, db, getHelperAuth } from './firebase.js';
+import { UploadError, uploadFile } from './cloudinary.js';
+
+const now = serverTimestamp;
+const users = (id) => doc(db, 'users', id);
+const course = (id) => doc(db, 'courses', id);
+const newDoc = (name) => doc(collection(db, name));
+const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }));
+
+// A Firestore time as milliseconds (writes that are still saving count as now).
+export const millis = (ts) => ts?.toMillis?.() ?? Date.now();
+export const today = () => new Date().toLocaleDateString('en-CA'); // 2026-12-19, local time
+export const dateOf = (ts) => new Date(millis(ts)).toLocaleDateString('en-CA');
+
+// Turns any error into English text for the user (translated where it is shown).
+export function errorText(error) {
+  if (error instanceof UploadError) return error.message;
+  const known = {
+    'auth/configuration-not-found': 'Accounts are not turned on yet. Please try again later.',
+    'auth/operation-not-allowed': 'Accounts are not turned on yet. Please try again later.',
+    'auth/email-already-in-use': 'This email already has an account. Log in instead.',
+    'auth/invalid-credential': 'Email or password is wrong.',
+    'auth/wrong-password': 'Email or password is wrong.',
+    'auth/user-not-found': 'Email or password is wrong.',
+    'auth/invalid-email': 'Email address is not valid.',
+    'auth/weak-password': 'Password is too weak. Use at least 8 characters.',
+    'auth/too-many-requests': 'Too many tries. Wait a little and try again.',
+    'auth/network-request-failed': 'No internet connection. Try again.',
+    'permission-denied': "You don't have permission to do that.",
+    unavailable: 'No internet connection. Try again.',
+  };
+  if (!known[error?.code]) console.error(error);
+  return known[error?.code] ?? 'Something went wrong. Please try again.';
+}
+
+// ---------- listening ----------
+// Each watch function calls back with fresh data whenever it changes, and returns a stop function.
+const fail = (error) => console.error(error);
+export const watchAuth = (callback) => onAuthStateChanged(auth, callback);
+export const watchCourses = (callback) => onSnapshot(collection(db, 'courses'), (s) => callback(rows(s)), fail);
+export const watchUser = (uid, callback) =>
+  onSnapshot(users(uid), (s) => callback(s.exists() ? { id: s.id, ...s.data() } : null), fail);
+export const watchStudents = (callback) =>
+  onSnapshot(query(collection(db, 'users'), where('role', '==', 'student')), (s) => callback(rows(s)), fail);
+// One student's own requests, payments or events.
+export const watchMine = (name, uid, callback) =>
+  onSnapshot(query(collection(db, name), where('studentId', '==', uid)), (s) => callback(rows(s)), fail);
+// Admin: everything in a collection. Events are many, so only the newest 60.
+export const watchAll = (name, callback) =>
+  onSnapshot(
+    name === 'events' ? query(collection(db, name), orderBy('createdAt', 'desc'), limit(60)) : collection(db, name),
+    (s) => callback(rows(s)),
+    fail,
+  );
+
+// ---------- accounts ----------
+export async function register({ name, email, password, phone, address }) {
+  const { user } = await createUserWithEmailAndPassword(auth, email, password);
+  await setDoc(users(user.uid), {
+    name, email: user.email, phone, address, nic: '', role: 'student',
+    access: [], progress: {}, position: {}, createdAt: now(),
+  });
+  await setDoc(newDoc('events'), { type: 'signup', studentId: user.uid, studentName: name, createdAt: now() });
+}
+export const login = (email, password) => signInWithEmailAndPassword(auth, email, password);
+export const logout = () => signOut(auth);
+export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
+export const updateProfile = (uid, { name, phone, address, nic }) => updateDoc(users(uid), { name, phone, address, nic });
+
+// Admin: make an account for a student. They get an email to choose their own password.
+export async function addStudent({ name, email, phone, access }, courses) {
+  const helper = getHelperAuth();
+  const { user } = await createUserWithEmailAndPassword(helper, email, `${crypto.randomUUID()}Aa1!`);
+  await signOut(helper);
+  const batch = writeBatch(db);
+  batch.set(users(user.uid), {
+    name, email: user.email, phone, address: '', nic: '', role: 'student',
+    access, progress: {}, position: {}, createdAt: now(),
+  });
+  const student = { id: user.uid, name, access: [] };
+  access.forEach((id) => grant(batch, student, courses.find((c) => c.id === id), 'access', false));
+  await batch.commit();
+  await sendPasswordResetEmail(auth, email);
+}
+
+// ---------- course access ----------
+// Adds the writes that open one course for a student to a batch.
+function grant(batch, student, target, type, updateUser = true) {
+  if (!target) return;
+  if (updateUser) batch.update(users(student.id), { access: arrayUnion(target.id) });
+  batch.update(course(target.id), { enrolled: increment(1) });
+  batch.set(newDoc('events'), { type, studentId: student.id, studentName: student.name, courseId: target.id, courseTitle: target.title, createdAt: now() });
+}
+function note(batch, student, courseId, courseTitle, type) {
+  batch.set(newDoc('events'), { type, studentId: student.id, studentName: student.name, courseId, courseTitle, createdAt: now() });
+}
+
+// Admin: replace the list of courses a student can open.
+export async function setAccess(student, ids, courses) {
+  const exists = (id) => courses.some((c) => c.id === id);
+  const added = ids.filter((id) => !student.access.includes(id));
+  const removed = student.access.filter((id) => !ids.includes(id) && exists(id));
+  const batch = writeBatch(db);
+  batch.update(users(student.id), { access: ids });
+  added.forEach((id) => grant(batch, student, courses.find((c) => c.id === id), 'access', false));
+  removed.forEach((id) => batch.update(course(id), { enrolled: increment(-1) }));
+  await batch.commit();
+}
+
+// Student: ask for a course. The address and NIC are also saved on their profile.
+export async function requestAccess(student, target, { name, address, email, nic }) {
+  const batch = writeBatch(db);
+  batch.set(newDoc('requests'), {
+    studentId: student.id, courseId: target.id, courseTitle: target.title,
+    name, address, email, nic, status: 'pending', createdAt: now(),
+  });
+  batch.update(users(student.id), { address, nic });
+  note(batch, student, target.id, target.title, 'request');
+  await batch.commit();
+}
+
+// Admin: answer a request. Giving access opens the course straight away.
+export async function reviewRequest(request, approve, student, target) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'requests', request.id), { status: approve ? 'approved' : 'declined', reviewedAt: now() });
+  if (approve && target && !student.access.includes(target.id)) grant(batch, student, target, 'access');
+  if (!approve) note(batch, student, request.courseId, request.courseTitle, 'declined');
+  await batch.commit();
+}
+
+// Student: upload a payment slip to Cloudinary, then send it to the admin.
+export async function submitPayment(student, target, { file, amount, reference, onProgress }) {
+  const slip = await uploadFile(file, { kind: 'slip', folder: 'slips', onProgress });
+  const batch = writeBatch(db);
+  batch.set(newDoc('payments'), {
+    studentId: student.id, studentName: student.name, courseId: target.id, courseTitle: target.title,
+    slip: { url: slip.url, name: slip.name, type: slip.type }, amount, reference, status: 'pending', createdAt: now(),
+  });
+  note(batch, student, target.id, target.title, 'payment');
+  await batch.commit();
+}
+
+// Admin: approve a slip (opens the course) or reject it.
+export async function reviewPayment(payment, approve, student, target) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'payments', payment.id), { status: approve ? 'approved' : 'rejected', reviewedAt: now() });
+  if (approve && target && !student.access.includes(target.id)) grant(batch, student, target, 'approved');
+  else note(batch, student, payment.courseId, payment.courseTitle, approve ? 'approved' : 'rejected');
+  await batch.commit();
+}
+
+// ---------- courses ----------
+// Admin: add a course, or edit one when `id` is given. Files are optional when editing.
+// onProgress(part, percent) reports the upload, part being 'thumb' or 'video'.
+export async function saveCourse({ id, fields, thumbFile, videoFile, onProgress }) {
+  const ref = id ? course(id) : newDoc('courses');
+  const data = { ...fields };
+  if (thumbFile) {
+    const up = await uploadFile(thumbFile, { kind: 'image', folder: 'thumbnails', onProgress: (p) => onProgress?.('thumb', p) });
+    data.thumb = up.url;
+  }
+  if (videoFile) {
+    const up = await uploadFile(videoFile, { kind: 'video', folder: 'videos', onProgress: (p) => onProgress?.('video', p) });
+    await setDoc(doc(db, 'courseVideos', ref.id), { url: up.url, publicId: up.publicId });
+    data.hasVideo = true;
+  }
+  if (id) await updateDoc(ref, data);
+  else await setDoc(ref, { ...data, hasVideo: !!videoFile, enrolled: 0, createdAt: now() });
+  return ref.id;
+}
+
+// The files stay in Cloudinary: delete them there too if you want the space back.
+export async function deleteCourse(id) {
+  await deleteDoc(doc(db, 'courseVideos', id));
+  await deleteDoc(course(id));
+}
+
+// The video link, or null. Firestore refuses it to students without access.
+export async function getVideo(id) {
+  const snap = await getDoc(doc(db, 'courseVideos', id));
+  return snap.exists() ? snap.data() : null;
+}
+
+// Admin, first run: copy the sample catalogue from data/courses.js into Firestore.
+export async function addSampleCourses() {
+  const batch = writeBatch(db);
+  // No videos yet, so no length either; it is filled in when a video is added with Edit.
+  sampleCourses.forEach(({ id, rating, students, badge, duration, ...c }) => {
+    batch.set(course(String(id)), { ...c, duration: '', titleSi: '', descriptionSi: '', hasVideo: false, enrolled: 0, createdAt: now() });
+  });
+  await batch.commit();
+}
+
+// ---------- watching ----------
+// Saves how far a student got. Marks the course complete the first time it reaches 100%.
+export async function saveProgress(student, target, percent, seconds) {
+  const was = student.progress?.[target.id] ?? 0;
+  const best = Math.max(was, percent);
+  await updateDoc(users(student.id), { [`progress.${target.id}`]: best, [`position.${target.id}`]: Math.floor(seconds) });
+  if (best === 100 && was < 100) {
+    await setDoc(newDoc('events'), { type: 'complete', studentId: student.id, studentName: student.name, courseId: target.id, courseTitle: target.title, createdAt: now() });
+  }
+}
+
+// Counts one video view for today (shown on the admin chart).
+export const countView = () => setDoc(doc(db, 'dailyStats', today()), { views: increment(1) }, { merge: true });
+
+// ---------- contact ----------
+export const sendMessage = ({ name, email, subject, message }) =>
+  setDoc(newDoc('messages'), { name, email, subject, message, createdAt: now() });

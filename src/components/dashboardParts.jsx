@@ -4,6 +4,12 @@ import Icon from './Icon.jsx';
 // True when any of the texts contains the search query.
 export const matches = (query, ...texts) => texts.join(' ').toLowerCase().includes(query.trim().toLowerCase());
 
+// Shown while Firebase checks who is signed in.
+export function Loading() {
+  const { t } = useLang();
+  return <div className="loading" role="status"><span className="loading__spin" />{t('Loading...')}</div>;
+}
+
 export function ProgressBar({ value, green }) {
   return <div className={`bar ${green ? 'g' : ''}`}><i style={{ width: `${value}%` }} /></div>;
 }

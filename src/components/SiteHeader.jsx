@@ -14,7 +14,7 @@ const links = [['/home', 'Home'], ['/courses', 'Courses'], ['/about', 'About'], 
 export default function SiteHeader() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { openModal } = useApp();
+  const { openModal, user, isAdmin, logout } = useApp();
   const { t } = useLang();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -28,6 +28,7 @@ export default function SiteHeader() {
 
   useEffect(() => setOpen(false), [pathname]);
   const login = () => { setOpen(false); openModal(<LoginModal />); };
+  const dashboard = isAdmin ? '/admin' : '/dashboard';
 
   return (
     <header className={`s-header${scrolled ? ' is-scrolled' : ''}${open ? ' is-open' : ''}`}>
@@ -39,8 +40,17 @@ export default function SiteHeader() {
           ))}
           {/* Phones: Login and Sign up live inside the menu */}
           <div className="s-nav__auth">
-            <button className="s-btn s-login" onClick={login}>{t('Login')}</button>
-            <Link className="s-btn s-btn--primary" to="/register">{t('Sign up')}</Link>
+            {user ? (
+              <>
+                <button className="s-btn s-login" onClick={logout}>{t('Logout')}</button>
+                <Link className="s-btn s-btn--primary" to={dashboard}>{t(isAdmin ? 'Admin' : 'My dashboard')}</Link>
+              </>
+            ) : (
+              <>
+                <button className="s-btn s-login" onClick={login}>{t('Login')}</button>
+                <Link className="s-btn s-btn--primary" to="/register">{t('Sign up')}</Link>
+              </>
+            )}
           </div>
         </nav>
         <div className="s-header__actions">
@@ -49,8 +59,17 @@ export default function SiteHeader() {
           </button>
           <ThemeToggle className="s-icon-btn" />
           <LangToggle />
-          <button className="s-btn s-btn--sm s-login s-bar-auth" onClick={login}>{t('Login')}</button>
-          <Link className="s-btn s-btn--primary s-btn--sm s-bar-auth" to="/register">{t('Sign up')}</Link>
+          {user ? (
+            <>
+              <button className="s-btn s-btn--sm s-login s-bar-auth" onClick={logout}>{t('Logout')}</button>
+              <Link className="s-btn s-btn--primary s-btn--sm s-bar-auth" to={dashboard}>{t(isAdmin ? 'Admin' : 'My dashboard')}</Link>
+            </>
+          ) : (
+            <>
+              <button className="s-btn s-btn--sm s-login s-bar-auth" onClick={login}>{t('Login')}</button>
+              <Link className="s-btn s-btn--primary s-btn--sm s-bar-auth" to="/register">{t('Sign up')}</Link>
+            </>
+          )}
           <button className="s-icon-btn s-menu-btn" aria-label={t(open ? 'Close menu' : 'Open menu')} aria-expanded={open} onClick={() => setOpen(!open)}>
             <Icon name="menu" />
           </button>

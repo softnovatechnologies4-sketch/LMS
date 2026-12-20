@@ -1,20 +1,23 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
-import { LoginModal } from '../components/modals.jsx';
+import { CourseModal, LoginModal } from '../components/modals.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import { useLang } from '../i18n/LangContext.jsx';
 
-const empty = { name: '', email: '', password: '', confirm: '' };
+const empty = { name: '', email: '', phone: '', address: '', password: '', confirm: '' };
 
-// Create account page for students. register() in AppContext is where a real sign-up API call goes.
+// Create account page for students. New accounts start with no course access.
 export default function Register() {
-  const { register, openModal } = useApp();
+  const { register, openModal, courses, user } = useApp();
   const navigate = useNavigate();
+  // Set when the visitor pressed "View course" before having an account.
+  const course = courses.find((c) => c.id === useLocation().state?.courseId);
   const { t, lang } = useLang();
   const [form, setForm] = useState(empty);
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const confirmInput = useRef(null);
 
   const field = (name) => ({
@@ -24,16 +27,31 @@ export default function Register() {
     onChange: (e) => { setForm({ ...form, [name]: e.target.value }); setError(''); },
   });
 
-  const onSubmit = (event) => {
+  const onSubmit = async (event) => {
     event.preventDefault();
     if (form.password !== form.confirm) {
       setError('The two passwords do not match.');
       confirmInput.current.focus();
       return;
     }
-    register({ name: form.name.trim(), email: form.email.trim() });
-    navigate('/dashboard');
+    setBusy(true);
+    const problem = await register({ name: form.name.trim(), email: form.email.trim(), password: form.password, phone: form.phone.trim(), address: form.address.trim() });
+    setBusy(false);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    if (course) {
+      // Back to the course they wanted, so they can ask for access.
+      navigate('/courses');
+      openModal(<CourseModal course={course} />);
+    } else {
+      navigate('/dashboard');
+    }
   };
+
+  // Already signed in (and not just signed up on this page): go to the dashboard.
+  if (user && !busy && !course) return <Navigate to="/dashboard" replace />;
 
   return (
     <main className="s-main">
@@ -56,13 +74,24 @@ export default function Register() {
           <form className="s-form" onSubmit={onSubmit}>
             <h2>{t('Create your account')}</h2>
             <p>{t('It only takes a minute. All fields are required.')}</p>
+            {course && <div className="r-course" role="status">{t('Create an account to view “{title}”.', { title: t(course.title) })}</div>}
             <label className="s-input">
               <span>{t('Full name')}</span>
               <input {...field('name')} placeholder={t('e.g. Kasun Perera')} autoComplete="name" autoFocus />
             </label>
+            <div className="s-form__row">
+              <label className="s-input">
+                <span>{t('Email address')}</span>
+                <input type="email" {...field('email')} placeholder="you@example.com" autoComplete="email" />
+              </label>
+              <label className="s-input">
+                <span>{t('Phone number')}</span>
+                <input type="tel" {...field('phone')} pattern="[+0-9 ]{9,15}" placeholder="07X XXX XXXX" autoComplete="tel" title={t('Use numbers only, e.g. 0771234567')} />
+              </label>
+            </div>
             <label className="s-input">
-              <span>{t('Email address')}</span>
-              <input type="email" {...field('email')} placeholder="you@example.com" autoComplete="email" />
+              <span>{t('Address')}</span>
+              <textarea {...field('address')} rows={2} placeholder={t('House no., street, town')} autoComplete="street-address" />
             </label>
             <div className="s-form__row">
               <label className="s-input r-pass">
@@ -80,9 +109,8 @@ export default function Register() {
               <span>{t('I agree to the terms of use and privacy policy')}</span>
             </label>
             {error && <div className="r-error" role="alert">{t(error)}</div>}
-            <button className="s-btn s-btn--primary s-btn--block">{t('Create account')} <Icon name="arrow" /></button>
+            <button className="s-btn s-btn--primary s-btn--block" disabled={busy}>{t(busy ? 'Creating your account...' : 'Create account')} <Icon name="arrow" /></button>
             <p className="r-alt">{t('Already have an account?')} <button type="button" className="s-link" onClick={() => openModal(<LoginModal />)}>{t('Log in')}</button></p>
-            <p className="r-note">{t('This preview keeps your account only until the page is reloaded.')}</p>
           </form>
         </div>
       </section>

@@ -4,10 +4,11 @@ import Icon from '../../components/Icon.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { useLang } from '../../i18n/LangContext.jsx';
 import MyCourseGrid from './MyCourseGrid.jsx';
+import { learningTime } from './StudentViews.jsx';
 
 export default function StudentHome() {
   const { query } = useOutletContext();
-  const { myCourses, activity, student } = useApp();
+  const { myCourses, activity, student, watchedSeconds } = useApp();
   const { t, lang } = useLang();
   const done = myCourses.filter((c) => c.progress === 100).length;
   const overall = myCourses.length ? Math.round(myCourses.reduce((sum, c) => sum + c.progress, 0) / myCourses.length) : 0;
@@ -16,7 +17,7 @@ export default function StudentHome() {
   return (
     <div className="sg">
       <section className="wel">
-        <p>{t(student.photo ? 'Welcome back' : 'Welcome')}, <b>{student.name.split(' ')[0]}!</b> 👋</p>
+        <p>{t(activity.length > 1 ? 'Welcome back' : 'Welcome')}, <b>{student.name.split(' ')[0]}!</b> 👋</p>
         <h1>{lang === 'si' ? <><span>ඉගෙනුම් ගමන</span> දිගටම යමු</> : <>Continue <span>Your Learning Journey</span></>}</h1>
         <p>{t('Explore your courses, watch videos and achieve your goals.')}</p>
         <Link className="btn" to="/dashboard/courses">{t('Go to My Courses')} <Icon name="arrow" /></Link>
@@ -31,7 +32,7 @@ export default function StudentHome() {
         <ProgressBar value={overall} />
         <div className="s">
           <div><b>{done} / {myCourses.length}</b><span>{t('Courses Completed')}</span></div>
-          <div><b>{t(myCourses.length ? '12h 30m' : '0h')}</b><span>{t('Learning Time')}</span></div>
+          <div><b>{learningTime(watchedSeconds, lang)}</b><span>{t('Learning Time')}</span></div>
         </div>
       </section>
 
@@ -53,7 +54,7 @@ export default function StudentHome() {
         {activity.slice(0, 3).map((a) => (
           <div className="r" key={a.id}>
             <i className={a.icon === 'check' ? 'g' : ''}><Icon name={a.icon} /></i>
-            <span>{t(a.text)}<small>{t(a.time)}</small></span>
+            <span>{t(a.text)}<small>{a.time}</small></span>
           </div>
         ))}
       </section>

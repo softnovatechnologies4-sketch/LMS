@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { startTransition, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Brand from './Brand.jsx';
 import Gradients from './Gradients.jsx';
@@ -9,7 +9,7 @@ import ThemeToggle from './ThemeToggle.jsx';
 
 // Shared frame for both dashboards: sidebar, search bar, bell and profile.
 // Pages read the search text with useOutletContext(). langSwitch adds the English / Sinhala button.
-export default function DashboardLayout({ id, nav, card, background, placeholder, alertsPath, alertCount, profile, searchPaths, searchHome, langSwitch }) {
+export default function DashboardLayout({ id, nav, card, background, placeholder, alertsPath, alertCount, profile, searchPaths, searchHome, langSwitch, onLogout }) {
   const { t } = useLang();
   const [query, setQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -21,12 +21,14 @@ export default function DashboardLayout({ id, nav, card, background, placeholder
     setQuery(text);
     if (text && !searchPaths.includes(pathname)) navigate(searchHome);
   };
-  const onNavigate = (path) => {
+  const onNavigate = (path, icon) => {
+    // Same transition as the page change, so the dashboard never sees a signed-out state first.
+    if (icon === 'logout' && onLogout) startTransition(onLogout);
     setQuery('');
     setMenuOpen(false);
     if (path === alertsPath) setAlertsSeen(true);
   };
-  const badge = !alertsSeen && <span className="bdg">{alertCount}</span>;
+  const badge = !alertsSeen && alertCount > 0 && <span className="bdg">{alertCount}</span>;
 
   return (
     <div id="app">
@@ -38,7 +40,7 @@ export default function DashboardLayout({ id, nav, card, background, placeholder
             <button className="burger" aria-label={t('Menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><Icon name="menu" /></button>
             <nav className="mn" aria-label="Dashboard">
               {nav.map(({ to, icon, label }) => (
-                <NavLink key={to} to={to} end className={({ isActive }) => (isActive ? 'on' : '')} onClick={() => onNavigate(to)}>
+                <NavLink key={to} to={to} end className={({ isActive }) => (isActive ? 'on' : '')} onClick={() => onNavigate(to, icon)}>
                   <Icon name={icon} />{t(label)}{to === alertsPath && badge}
                 </NavLink>
               ))}

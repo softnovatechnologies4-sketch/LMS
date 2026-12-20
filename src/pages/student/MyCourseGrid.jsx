@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { ProgressBar } from '../../components/dashboardParts.jsx';
 import Icon from '../../components/Icon.jsx';
 import { VideoModal } from '../../components/modals.jsx';
 import { PaymentDrawer } from '../../components/payments.jsx';
@@ -8,23 +7,18 @@ import { useApp } from '../../context/AppContext.jsx';
 import { useLang } from '../../i18n/LangContext.jsx';
 
 function MyCourseCard({ course }) {
-  const { continueCourse, openModal } = useApp();
+  const { openModal } = useApp();
   const { t, lang } = useLang();
   // English titles break before "with"; Sinhala titles wrap on their own.
   const [first, rest] = lang === 'en' ? course.title.split(' with ') : [t(course.title)];
-  // Opens the video and moves the progress on a little.
-  const watch = () => {
-    openModal(<VideoModal course={course} />);
-    continueCourse(course);
-  };
+  // The player saves progress as the student watches.
+  const watch = () => openModal(<VideoModal course={course} />);
   return (
     <button className="m card" onClick={watch}>
       <div className="t" style={{ backgroundImage: `url(${courseImage(course)})` }}>
         <i><Icon name="play" /></i>
-        <span className={course.status === 'Enrolled' ? '' : 'g'}>{t(course.status)}</span>
       </div>
       <h3>{first}{rest && <><br />with {rest}</>}</h3>
-      <div className="p"><ProgressBar value={course.progress} green={course.progress === 100} />{course.progress}%</div>
     </button>
   );
 }

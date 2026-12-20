@@ -9,8 +9,10 @@ const empty = { name: '', email: '', subject: '', message: '' };
 
 function ContactForm({ nameInput }) {
   const { t } = useLang();
+  const { sendMessage } = useApp();
   const [form, setForm] = useState(empty);
   const [reply, setReply] = useState('');
+  const [busy, setBusy] = useState(false);
   const field = (name) => ({
     name,
     required: true,
@@ -18,10 +20,15 @@ function ContactForm({ nameInput }) {
     onChange: (e) => setForm({ ...form, [name]: e.target.value }),
   });
 
-  const onSubmit = (event) => {
+  // Saved in Firestore; the admin reads it under Messages.
+  const onSubmit = async (event) => {
     event.preventDefault();
-    // Send `form` to your backend or email service here.
-    setReply(t("Thanks, {name}. Your message looks good, but this preview isn't connected to email yet, so nothing was sent.", { name: form.name.trim() }));
+    const clean = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()]));
+    setBusy(true);
+    const ok = await sendMessage(clean);
+    setBusy(false);
+    if (!ok) return;
+    setReply(t('Thanks, {name}. Your message was sent. We will reply to {email}.', { name: clean.name, email: clean.email }));
     setForm(empty);
   };
 
@@ -32,7 +39,7 @@ function ContactForm({ nameInput }) {
       <div className="s-form__row">
         <label className="s-input">
           <span>{t('Your name')}</span>
-          <input ref={nameInput} {...field('name')} placeholder={t('e.g. Kasun Perera')} autoComplete="name" />
+          <input ref={nameInput} {...field('name')} maxLength={100} placeholder={t('e.g. Kasun Perera')} autoComplete="name" />
         </label>
         <label className="s-input">
           <span>{t('Email address')}</span>
@@ -49,9 +56,9 @@ function ContactForm({ nameInput }) {
       </label>
       <label className="s-input">
         <span>{t('Message')}</span>
-        <textarea {...field('message')} placeholder={t('How can we help?')} rows="5" />
+        <textarea {...field('message')} placeholder={t('How can we help?')} rows="5" maxLength={3000} />
       </label>
-      <button className="s-btn s-btn--primary s-btn--block">{t('Send message')} <Icon name="arrow" /></button>
+      <button className="s-btn s-btn--primary s-btn--block" disabled={busy}>{t(busy ? 'Sending...' : 'Send message')} <Icon name="arrow" /></button>
       {reply && <div className="s-form__msg" role="status">{reply}</div>}
     </form>
   );
