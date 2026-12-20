@@ -1,0 +1,11 @@
+// Cloudflare Workers settings for the site (static files only, no server code).
+// "name" must match the Worker's name in the Cloudflare dashboard (lms.<account>.workers.dev).
+{
+  "name": "lms",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./dist",
+    // Pages like /dashboard or /admin/students load index.html, and React shows the right page.
+    "not_found_handling": "single-page-application"
+  }
+}
