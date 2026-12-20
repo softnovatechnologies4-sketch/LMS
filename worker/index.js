@@ -125,10 +125,11 @@ async function protectVideo(request, env) {
 
 // ---------- helpers ----------
 
+// Names only (never values) of the settings the Worker cannot see, so the admin knows what to add.
 function needSettings(env) {
-  if (!env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET || !env.CLOUDINARY_CLOUD_NAME || !env.FIREBASE_PROJECT_ID) {
-    throw new HttpError(503, 'Video protection is not set up yet');
-  }
+  const names = ['CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET', 'CLOUDINARY_CLOUD_NAME', 'FIREBASE_PROJECT_ID'];
+  const missing = names.filter((name) => !String(env[name] ?? '').trim());
+  if (missing.length) throw new HttpError(503, `Video protection is not set up yet. Missing: ${missing.join(', ')}`);
 }
 
 const courseId = (value) => {
