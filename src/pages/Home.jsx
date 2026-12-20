@@ -2,7 +2,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import HeroSlider from '../components/HeroSlider.jsx';
 import Icon from '../components/Icon.jsx';
 import WhatsAppButton from '../components/WhatsAppButton.jsx';
+import { useApp } from '../context/AppContext.jsx';
 import { useLang } from '../i18n/LangContext.jsx';
+import { smallImage } from '../lib/cloudinary.js';
 
 const perks = [
   { icon: 'check', title: 'Secure access', text: 'Your data is safe with us' },
@@ -11,42 +13,54 @@ const perks = [
   { icon: 'bars', title: 'Track progress', text: 'See how far you have come' },
 ];
 
-// Home page: slideshow, mission and vision, why choose us, perks and a join banner.
-// Every photo here is used only on this page.
+// Home page: slideshow (platform, certificate, support), mission and vision, the Fiverr and
+// Trading courses, perks and a join banner. Every stock photo here is used only on this page.
 // Headings with a green highlighted part are written out for each language, because
 // the highlighted words sit in a different place in Sinhala.
 export default function Home() {
   const navigate = useNavigate();
   const { t, lang } = useLang();
+  const { categories } = useApp();
   const si = lang === 'si';
-  const toWhy = () => document.getElementById('why').scrollIntoView({ behavior: 'smooth' });
+
+  // The Fiverr and Trading sections open their category page (Admin -> Categories) and show its
+  // picture once the admin has added one.
+  const track = (word, photo) => {
+    const category = categories.find((c) => c.name.toLowerCase().includes(word));
+    return {
+      to: category ? `/courses/${category.id}` : '/courses',
+      image: category?.image ? smallImage(category.image, 960) : `/img/${photo}`,
+    };
+  };
+  const fiverr = track('fiverr', 'photo-study.webp');
+  const trading = track('trad', 'slide-courses.webp');
 
   // Change the slides here: image is a file in public/img.
   const slides = [
     {
       image: 'photo-code.webp',
-      eyebrow: t('Video courses'),
-      title: si ? <>ඉගෙන ගන්න. දියුණු වන්න. <em>ජය ගන්න.</em></> : <>Learn. Grow. <em>Achieve.</em></>,
-      text: t('Short, clear video lessons in programming, AI, design and business.'),
+      eyebrow: t('Online learning platform'),
+      title: si ? <>ඉගෙන ගන්න. උපයන්න. <em>දියුණු වන්න.</em></> : <>Learn. Earn. <em>Grow.</em></>,
+      text: t('Start your journey into the world of Freelancing and Trading. Learn from complete beginner level through easy-to-follow video lessons and practical guidance.'),
       actions: (
         <>
           <button className="s-btn s-btn--primary" onClick={() => navigate('/courses')}>{t('Explore courses')} <Icon name="arrow" /></button>
-          <button className="s-btn s-btn--ghost" onClick={toWhy}>{t('Learn more')}</button>
+          <Link className="s-btn s-btn--ghost" to="/register">{t('Start learning')}</Link>
         </>
       ),
     },
     {
       image: 'photo-library.webp',
-      eyebrow: t('Certificates'),
-      title: si ? <>පාඨමාලාවක් අවසන් කර <em>සහතිකයක් ලබාගන්න</em></> : <>Finish a course, <em>earn a certificate</em></>,
-      text: t('Add it to your CV and LinkedIn profile.'),
+      eyebrow: t('Course completion'),
+      title: si ? <>පාඨමාලාව අවසන් කරන්න. <em>සහතිකය ලබාගන්න.</em></> : <>Complete your course. <em>Earn your certificate.</em></>,
+      text: t('Finish your learning journey and receive a course completion certificate to showcase your knowledge and achievements.'),
       actions: <Link className="s-btn s-btn--primary" to="/register">{t('Start learning')} <Icon name="arrow" /></Link>,
     },
     {
       image: 'photo-desk.webp',
-      eyebrow: t('Support'),
-      title: si ? <>ඔබට අවශ්‍ය ඕනෑම වෙලාවක <em>උදව් ලබාගන්න</em></> : <>Help whenever <em>you need it</em></>,
-      text: t('Questions about a course or your account? Just ask.'),
+      eyebrow: t('Student support'),
+      title: si ? <>ඔබේ සාර්ථකත්වයට <em>අපි උදව් කරන්නම්.</em></> : <>We're here to help <em>you succeed.</em></>,
+      text: t('Need help with your course or learning platform? Our support team is ready to assist you whenever you need guidance.'),
       actions: <button className="s-btn s-btn--primary" onClick={() => navigate('/contact')}>{t('Contact us')} <Icon name="arrow" /></button>,
     },
   ];
@@ -61,29 +75,41 @@ export default function Home() {
             <span className="h-mv__icon"><Icon name="target" /></span>
             <div>
               <h2>{t('Our mission')}</h2>
-              <p>{t('To empower learners with innovative and interactive learning experiences that inspire personal and professional growth.')}</p>
+              <p>{t('To provide affordable, practical, and beginner-friendly online education that helps everyone develop valuable digital skills and financial knowledge.')}</p>
             </div>
           </article>
           <article>
             <span className="h-mv__icon"><Icon name="eye" /></span>
             <div>
               <h2>{t('Our vision')}</h2>
-              <p>{t('To build a global learning community where knowledge has no boundaries.')}</p>
+              <p>{t('To create a community of skilled, confident, and independent learners who can explore new opportunities in the digital world.')}</p>
             </div>
           </article>
         </section>
       </div>
 
-      <section className="h-why" id="why">
+      <section className="h-why h-tracks">
         <div className="s-wrap h-why__grid">
           <div className="s-reveal">
-            <span className="s-eyebrow">{t('Why choose us?')}</span>
-            <h2>{si ? <>ඔබේ <em>ඉගෙනුම් ගමනට</em> ගැළපෙනම වේදිකාව</> : <>The perfect platform for your <em>learning journey</em></>}</h2>
-            <p>{t('We combine modern technology with engaging content to deliver a seamless and secure learning experience.')}</p>
-            <Link className="s-btn s-btn--primary" to="/about">{t('Learn more')} <Icon name="arrow" /></Link>
+            <span className="s-eyebrow">{t('Fiverr freelancing course')}</span>
+            <h2>{si ? <>ඔබේ කුසලතා <em>ඔන්ලයින් ආදායමක්</em> බවට පත් කරන්න.</> : <>Turn your skills into <em>online income.</em></>}</h2>
+            <p>{t('Discover how to start freelancing on Fiverr from absolute zero. Learn how to create your account, build attractive gigs, find clients, deliver quality work, and grow your online freelancing career.')}</p>
+            <Link className="s-btn s-btn--primary" to={fiverr.to}>{t('Explore Fiverr course')} <Icon name="arrow" /></Link>
           </div>
           <div className="h-why__photo s-reveal">
-            <img src="/img/photo-study.webp" alt="Open books and notes on a desk in front of a bookshelf" />
+            <img src={fiverr.image} alt="" loading="lazy" />
+          </div>
+        </div>
+
+        <div className="s-wrap h-why__grid h-why__grid--flip">
+          <div className="s-reveal">
+            <span className="s-eyebrow">{t('Trading education')}</span>
+            <h2>{si ? <>වෙළඳපොළ තේරුම් ගන්න. <em>දැනුමෙන් ට්‍රේඩ් කරන්න.</em></> : <>Understand the market. <em>Trade with knowledge.</em></>}</h2>
+            <p>{t('Learn trading from the ground up. Understand market fundamentals, chart analysis, technical indicators, risk management, and trading strategies through step-by-step video lessons.')}</p>
+            <Link className="s-btn s-btn--primary" to={trading.to}>{t('Explore Trading course')} <Icon name="arrow" /></Link>
+          </div>
+          <div className="h-why__photo s-reveal">
+            <img src={trading.image} alt="" loading="lazy" />
           </div>
         </div>
 
@@ -104,11 +130,8 @@ export default function Home() {
         <section className="h-join s-reveal">
           <img src="/img/photo-graduates.webp" alt="Graduates throwing their caps in the air" />
           <div>
-            <h2>
-              {si
-                ? <>දහස් ගණනක් ඉගෙනුම්කරුවන් සමඟ එක්වී, ඔබේ <em>ඉගෙනුම් ගමනේ</em> ඊළඟ පියවර තබන්න</>
-                : <>Join thousands of learners and take the next step in your <em>learning journey</em></>}
-            </h2>
+            <h2>{si ? <>ඔබේ ගමන <em>මෙතැනින් අරඹන්න!</em></> : <>Your journey <em>starts here!</em></>}</h2>
+            <p>{t('Take the first step towards learning new skills and discovering new opportunities. Join Everything Practically and start learning Fiverr and Trading from zero.')}</p>
             <Link className="s-btn s-btn--primary" to="/register">{t('Get started')} <Icon name="arrow" /></Link>
           </div>
         </section>

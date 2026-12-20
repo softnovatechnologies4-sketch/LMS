@@ -34,7 +34,7 @@ export default function Footer() {
           </div>
           <div>
             <h3>{t('Get in touch')}</h3>
-            <a href="mailto:everythingpractically2024@gmail.com"><Icon name="mail" />everythingpractically2024@gmail.com</a>
+            <a href="mailto:everythingpractically2024@gmail.com"><Icon name="mail" /><span>everythingpractically2024<wbr />@gmail.com</span></a>
             <a href="tel:+94721752918"><Icon name="phone" />072 175 2918</a>
             <a href="tel:+94781169557"><Icon name="phone" />078 116 9557</a>
             <Link to="/contact"><Icon name="pin" />{t('Colombo, Sri Lanka')}</Link>

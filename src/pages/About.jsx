@@ -5,10 +5,11 @@ import Stats from '../components/Stats.jsx';
 import { useLang } from '../i18n/LangContext.jsx';
 
 const reasons = [
-  'Short, focused video lessons you can finish in a lunch break',
-  'Courses for beginners all the way to advanced learners',
-  'Progress tracking and certificates in your own dashboard',
-  'Friendly support whenever you get stuck',
+  ['Beginner-friendly lessons', 'Start from absolute zero with no previous experience required.'],
+  ['Step-by-step video classes', 'Easy-to-understand lessons that guide you through every stage.'],
+  ['Practical knowledge', 'Learn useful skills with real-world examples and demonstrations.'],
+  ['Learn anytime, anywhere', 'Access your courses whenever it is convenient for you.'],
+  ['Lifetime learning access', 'Revisit your available course lessons whenever you need.'],
 ];
 
 // About page: editorial layout with a full-width photo.
@@ -21,9 +22,9 @@ export default function About() {
       <section className="a-hero">
         <img src="/img/photo-students.webp" alt="Students learning together around a laptop" />
         <div className="s-wrap a-hero__text">
-          <span className="s-eyebrow s-eyebrow--dark">{t('About us')}</span>
-          <h1>{si ? <><em>සරල</em> ලෙස දැනෙන ඉගෙනීම</> : <>Learning that feels <em>simple</em></>}</h1>
-          <p>{t('We are passionate about making quality education accessible, engaging and interactive for everyone.')}</p>
+          <span className="s-eyebrow s-eyebrow--dark">{t('About Everything Practically')}</span>
+          <h1>{si ? <>ප්‍රායෝගික කුසලතා ඉගෙන ගන්න. <em>ඔබේ අනාගතය ගොඩනගන්න.</em></> : <>Learn practical skills. <em>Build your future.</em></>}</h1>
+          <p>{t('Everything Practically is an online learning platform designed to make digital skills and financial education accessible to everyone.')}</p>
         </div>
       </section>
 
@@ -31,8 +32,8 @@ export default function About() {
         <div className="s-wrap">
           <p className="s-reveal">
             {si
-              ? <>Everything Practically ආරම්භ වූයේ එක් අදහසකින්: <b>හොඳ පාඨමාලාවක් පටන් ගන්නත් අවසන් කරන්නත් පහසු විය යුතුයි.</b> ඒ නිසා අපි පාඩම් කෙටි, පැහැදිලි සහ ප්‍රායෝගිකව තබමු.</>
-              : <>Everything Practically started with one idea: <b>good courses should be easy to start and easy to finish.</b> So we keep lessons short, clear and practical.</>}
+              ? <>අපි <b>Fiverr ෆ්‍රීලාන්සිං සහ ට්‍රේඩිං</b> පිළිබඳ ආරම්භකයින්ට ගැළපෙන වීඩියෝ පාඨමාලා සපයමින්, ඉගෙනුම්කරුවන්ට පියවරෙන් පියවර ප්‍රායෝගික දැනුම ලබා ගැනීමට උදව් කරමු.</>
+              : <>We provide beginner-friendly video courses in <b>Fiverr freelancing and trading</b>, helping learners develop practical knowledge step by step.</>}
           </p>
         </div>
       </section>
@@ -44,11 +45,11 @@ export default function About() {
             <img className="a-collage__small" src="/img/photo-pair.webp" alt="Two learners looking at code together" loading="lazy" />
           </div>
           <div className="s-reveal">
-            <span className="s-eyebrow">{t('Why choose us')}</span>
-            <h2>{t('The perfect platform for your learning journey')}</h2>
-            <p>{t('We combine modern technology with engaging content to deliver a seamless and secure learning experience.')}</p>
+            <span className="s-eyebrow">{t('Why choose us?')}</span>
+            <h2>{t('Everything you need to start learning.')}</h2>
+            <p>{t('We make online learning simple, practical, and accessible for everyone.')}</p>
             <ul className="s-checks">
-              {reasons.map((r) => <li key={r}><Icon name="check" />{t(r)}</li>)}
+              {reasons.map(([title, text]) => <li key={title}><Icon name="check" /><span><b>{t(title)}</b> – {t(text)}</span></li>)}
             </ul>
             <button className="s-btn s-btn--dark" onClick={() => navigate('/courses')}>{t('Explore courses')} <Icon name="arrow" /></button>
           </div>
@@ -60,12 +61,12 @@ export default function About() {
           <article className="s-reveal">
             <span className="a-num">01</span>
             <h2>{t('Our mission')}</h2>
-            <p>{t('To empower learners with innovative and interactive learning experiences that inspire personal and professional growth.')}</p>
+            <p>{t('To provide affordable, practical, and beginner-friendly online education that helps everyone develop valuable digital skills and financial knowledge.')}</p>
           </article>
           <article className="s-reveal">
             <span className="a-num">02</span>
             <h2>{t('Our vision')}</h2>
-            <p>{t('To build a global learning community where knowledge has no boundaries.')}</p>
+            <p>{t('To create a community of skilled, confident, and independent learners who can explore new opportunities in the digital world.')}</p>
           </article>
         </div>
       </section>
@@ -78,7 +79,7 @@ export default function About() {
 
       <div className="s-wrap s-cta-wrap">
         <CtaBand
-          title={t('Take the next step in your learning journey')}
+          title={t('Your journey starts here!')}
           actions={(
             <>
               <Link className="s-btn s-btn--primary" to="/register">{t('Get started')} <Icon name="arrow" /></Link>
@@ -86,7 +87,7 @@ export default function About() {
             </>
           )}
         >
-          {t('Join thousands of learners growing their skills with us.')}
+          {t('Take the first step towards learning new skills and discovering new opportunities. Join Everything Practically and start learning Fiverr and Trading from zero.')}
         </CtaBand>
       </div>
     </main>

@@ -2802,3 +2802,45 @@ fieldset.dw__body:disabled {
   background: #0c1a12;
   border-color: #1d3a29;
 }
+
+/* Home: Fiverr and Trading rows (the second one has its picture on the left) */
+.h-tracks .h-why__grid + .h-why__grid {
+  margin-top: 88px;
+}
+.h-why__grid--flip > :first-child {
+  order: 2;
+}
+.h-why h2 em,
+.h-join h2 em {
+  font-style: normal;
+  color: var(--s-green);
+}
+.h-join p {
+  color: #c9ddd0;
+  font-size: 16px;
+  line-height: 1.6;
+  max-width: 520px;
+  margin: -8px 0 24px;
+}
+.s-checks li b {
+  color: var(--s-ink, #0b2215);
+}
+@media (max-width: 960px) {
+  .h-why__grid--flip > :first-child {
+    order: 0;
+  }
+  .h-tracks .h-why__grid + .h-why__grid {
+    margin-top: 64px;
+  }
+}
+/* Phones: the slide text (longest in Sinhala) needs a taller slideshow */
+@media (max-width: 600px) {
+  .h-home .s-slider {
+    height: 620px;
+  }
+}
+@media (max-width: 380px) {
+  .h-home .s-slider {
+    height: 660px;
+  }
+}

@@ -2114,3 +2114,13 @@
   background: #0c1a12;
   border-color: #1d3a29;
 }
+:where([data-theme='dark']) .h-why h2 em,
+:where([data-theme='dark']) .h-join h2 em {
+  color: var(--s-green);
+}
+:where([data-theme='dark']) .h-join p {
+  color: #c9ddd0;
+}
+:where([data-theme='dark']) .s-checks li b {
+  color: #e6f0e9;
+}
