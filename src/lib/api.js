@@ -4,7 +4,7 @@
 //   users/{uid}         name, email, phone, address, nic, role ('student'|'admin'), access [courseIds],
 //                       progress {courseId: 0-100}, position {courseId: seconds}, createdAt
 //   courses/{id}        title, titleSi, description, descriptionSi, category, duration,
-//                       image (file in public/img) or thumb (Cloudinary link), hasVideo, enrolled, createdAt
+//                       image (file in public/img) or thumb (Cloudinary link), hasVideo, videoAt, enrolled, createdAt
 //   courseVideos/{id}   url, publicId, type ('upload', or 'authenticated' once protected). Kept apart so
 //                       only students with access can read it. Students watch through /api/video (worker/).
 //   requests/{id}       studentId, courseId, courseTitle, name, address, email, nic, status, createdAt
@@ -220,6 +220,7 @@ export async function saveCourse({ id, fields, thumbFile, videoFile, onProgress 
     const up = await uploadFile(video, { kind: 'video', folder: 'videos', onProgress: (p) => onProgress?.('video', p) });
     await setDoc(doc(db, 'courseVideos', ref.id), { url: up.url, publicId: up.publicId, type: 'upload' });
     data.hasVideo = true;
+    data.videoAt = Date.now(); // tells browsers that remember the old video's link to ask again
   }
   if (id) await updateDoc(ref, data);
   else await setDoc(ref, { ...data, hasVideo: !!videoFile, enrolled: 0, createdAt: now() });

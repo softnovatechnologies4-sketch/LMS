@@ -333,10 +333,11 @@ export function CourseDrawer({ course }) {
 // and to students with access. Students continue where they stopped, and their progress is saved.
 export function VideoModal({ course }) {
   const { t } = useLang();
-  const { getVideo, saveProgress, countView, student, openDrawer, isAdmin } = useApp();
+  const { getVideo, saveProgress, countView, student, user, openDrawer, isAdmin } = useApp();
   // The watermark shows the student's phone and address, so both are needed to watch.
   const missing = student && !(student.phone?.trim() && student.address?.trim());
   const [state, setState] = useState({ status: course.hasVideo ? 'loading' : 'none' });
+  const [retry, setRetry] = useState(0); // goes up when a remembered link stops working
   // The element stays here after the pop-up closes, so the last position can still be saved.
   const player = useRef(null);
   const keepPlayer = (el) => { if (el) player.current = el; };
@@ -345,9 +346,25 @@ export function VideoModal({ course }) {
 
   // The first time a student opens a video, Cloudinary makes their own copy with their details
   // burned in. Long videos take a while, so it asks again until it is ready.
+  // The link to that copy never expires, so this browser remembers it: the next time the video
+  // starts at once. It is remembered with the details burned into it, so new details (a new
+  // phone number, say) get a new copy. If a remembered link stops working, a new one is asked for.
+  const who = user ? [user.name, user.phone, user.email, user.address].map((v) => String(v ?? '').trim()).join('|') : '';
+  const remembered = user ? `ep-video:${user.id}:${course.id}:${course.videoAt ?? 0}` : '';
   useEffect(() => {
     // Without a phone and address there is nothing to burn in, so the copy is not asked for yet.
     if (!course.hasVideo || missing) return undefined;
+    if (retry === 0) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(remembered) ?? 'null');
+        if (saved?.who === who && saved.url) {
+          setState({ status: 'ready', url: saved.url, saved: true });
+          return undefined;
+        }
+      } catch {
+        // nothing remembered
+      }
+    }
     let live = true;
     let timer;
     let tries = 0;
@@ -356,7 +373,14 @@ export function VideoModal({ course }) {
         .then((video) => {
           if (!live) return;
           if (!video) setState({ status: 'none' });
-          else if (video.ready) setState({ status: 'ready', url: video.url });
+          else if (video.ready) {
+            setState({ status: 'ready', url: video.url });
+            try {
+              localStorage.setItem(remembered, JSON.stringify({ who, url: video.url }));
+            } catch {
+              // storage full or blocked: it is asked for again next time
+            }
+          }
           else {
             // Short videos are ready in seconds, so ask often at first, then every 15 seconds.
             tries += 1;
@@ -370,7 +394,15 @@ export function VideoModal({ course }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [course.id, course.hasVideo, missing, getVideo]);
+  }, [course.id, course.hasVideo, missing, getVideo, retry, remembered, who]);
+
+  // A remembered link that no longer plays (video replaced, access changed): forget it, ask again.
+  const onError = () => {
+    if (!state.saved) return;
+    localStorage.removeItem(remembered);
+    setState({ status: 'loading' });
+    setRetry((n) => n + 1);
+  };
 
   // Saves at most every 15 seconds while playing, and always on pause, end and close.
   const report = (force) => {
@@ -423,6 +455,7 @@ export function VideoModal({ course }) {
           onTimeUpdate={() => report(false)}
           onPause={() => report(true)}
           onEnded={() => report(true)}
+          onError={onError}
         />
         </div>
       ) : (
