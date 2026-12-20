@@ -49,7 +49,7 @@ export function AccessPicker({ value, onChange }) {
               <label className="ap__course" key={c.id}>
                 <input type="checkbox" checked={value.includes(c.id)} onChange={() => toggle(c.id)} />
                 <img src={courseImage(c)} alt="" />
-                <span><b>{t(c.title)}</b><small>{t(c.level)}{c.duration && ` · ${c.duration}`}</small></span>
+                <span><b>{t(c.title)}</b><small>{t(c.category)}{c.duration && ` · ${c.duration}`}</small></span>
               </label>
             ))}
           </fieldset>

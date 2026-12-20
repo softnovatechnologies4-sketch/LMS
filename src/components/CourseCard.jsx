@@ -18,7 +18,6 @@ export default function CourseCard({ course }) {
         <span className="s-chip">{t(course.category)}</span>
       </div>
       <div className="s-course__body">
-        <span className="s-course__level">{t(course.level)}</span>
         <h3>{t(course.title)}</h3>
         <p>{t(course.description)}</p>
         <button className="s-course__cta" aria-label={t('View {title}', { title: t(course.title) })} onClick={open}>

@@ -28,7 +28,7 @@ export default function Footer() {
             <h3>{t('Learning')}</h3>
             {/* The admin's categories (Admin -> Categories), each opening the filtered course list */}
             {categories.slice(0, 6).map((c) => (
-              <Link key={c.id} to={`/courses?category=${encodeURIComponent(c.name)}`}>{t(c.name)}</Link>
+              <Link key={c.id} to={`/courses/${c.id}`}>{t(c.name)}</Link>
             ))}
             <Link to="/courses">{t('All courses')}</Link>
           </div>

@@ -30,7 +30,7 @@ export function RequestDrawer({ course }) {
       <div className="dw__body">
         <div className="ap__who rq__course">
           <img src={courseImage(course)} alt="" />
-          <span><b>{t(course.title)}</b><small>{t(course.category)} · {t(course.level)}</small></span>
+          <span><b>{t(course.title)}</b><small>{t(course.category)}</small></span>
         </div>
         <section className="dw__step">
           <h3><i>1</i>{t('Your details')}</h3>

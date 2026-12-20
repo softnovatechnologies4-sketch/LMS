@@ -3,9 +3,10 @@ import { useOutletContext } from 'react-router-dom';
 import { Avatar, matches, Panel, Row } from '../../components/dashboardParts.jsx';
 import Icon from '../../components/Icon.jsx';
 import { AccessDrawer, AddStudentDrawer } from '../../components/access.jsx';
-import { ConfirmModal, CourseDrawer, VideoModal } from '../../components/modals.jsx';
+import { ConfirmModal, CourseDrawer, useFile, VideoModal } from '../../components/modals.jsx';
 import { PayStatus, SlipModal, SlipThumb } from '../../components/payments.jsx';
-import { courseImage, starterCategories } from '../../data/courses.js';
+import { categoryImage, courseImage, starterCategories } from '../../data/courses.js';
+import { checkFile, MAX_IMAGE_MB } from '../../lib/cloudinary.js';
 import { dateOf } from '../../lib/api.js';
 import { useApp } from '../../context/AppContext.jsx';
 import { useLang } from '../../i18n/LangContext.jsx';
@@ -55,7 +56,7 @@ export function AdminCourses() {
               <img className="yt__logo" src="/img/logo.webp" alt="" />
               <div>
                 <h3>{t(c.title)}</h3>
-                <p>{t(c.category)} · {t(c.level)}</p>
+                <p>{t(c.category)}</p>
                 <p>{c.enrolled > 0 ? t('{n} students', { n: c.enrolled }) : t('No students yet')}</p>
               </div>
             </div>
@@ -212,16 +213,18 @@ export function Messages() {
 
 // Course categories: the list the Add Course panel, the Courses page filter and the footer use.
 export function Categories() {
-  const { categories, courses, addCategories, updateCategory, deleteCategory, openModal, showToast } = useApp();
+  const { categories, courses, addCategory, addCategories, updateCategory, setCategoryImage, deleteCategory, openModal, showToast } = useApp();
   const { t } = useLang();
   const [busy, setBusy] = useState(false);
+  const [percent, setPercent] = useState(null);
+  const [picture, pickPicture, pictureError, clearPicture] = useFile('image');
+  const [changing, setChanging] = useState(null); // id of the row whose picture is uploading
   const used = (name) => courses.filter((c) => c.category === name).length;
 
-  const add = async (names) => {
+  const addStarters = async () => {
     setBusy(true);
-    const ok = await addCategories(names);
+    await addCategories(starterCategories);
     setBusy(false);
-    return ok;
   };
   const onAdd = async (event) => {
     event.preventDefault();
@@ -234,7 +237,30 @@ export function Categories() {
       showToast(t('"{name}" is already a category.', { name }));
       return;
     }
-    if (await add([{ name, nameSi }])) form.reset();
+    if (!picture) {
+      showToast(t('Choose a picture for the category.'));
+      return;
+    }
+    setBusy(true);
+    setPercent(0);
+    const ok = await addCategory({ name, nameSi, imageFile: picture.raw, onProgress: setPercent });
+    setBusy(false);
+    setPercent(null);
+    if (ok) {
+      form.reset();
+      clearPicture();
+    }
+  };
+  const changePicture = async (c, file) => {
+    if (!file) return;
+    const problem = checkFile(file, 'image');
+    if (problem) {
+      showToast(t(problem, { n: MAX_IMAGE_MB }));
+      return;
+    }
+    setChanging(c.id);
+    await setCategoryImage(c.id, file);
+    setChanging(null);
   };
   const saveSi = (c, value) => {
     const nameSi = value.trim();
@@ -252,11 +278,27 @@ export function Categories() {
 
   return (
     <Panel title={t('Categories')}>
-      <p className="cat-intro">{t('Courses are grouped by these categories on the Courses page and in the footer. Pick one when you add a course.')}</p>
+      <p className="cat-intro">{t('The Courses page shows one card per category. Visitors open a category to see its courses. Pick one when you add a course.')}</p>
       <form className="cat-add" onSubmit={onAdd}>
-        <label>{t('Category name')}<input name="name" required maxLength={60} placeholder={t('e.g. Trading')} /></label>
-        <label>{t('Sinhala name (optional)')}<input name="nameSi" lang="si" maxLength={60} placeholder="උදා: ට්‍රේඩිං" /></label>
-        <button className="btn" disabled={busy}><Icon name="plus" />{t('Add category')}</button>
+        <fieldset disabled={busy}>
+          <label className={`cat-pic${picture ? ' has-pic' : ''}`}>
+            {picture ? <img src={picture.url} alt="" /> : <><Icon name="image" /><span>{t('Choose a picture')}</span></>}
+            <input type="file" accept="image/*" onChange={(e) => pickPicture(e.target.files[0])} aria-label={t('Category picture')} />
+          </label>
+          <div className="cat-add__fields">
+            <label>{t('Category name')}<input name="name" required maxLength={60} placeholder={t('e.g. Trading')} /></label>
+            <label>{t('Sinhala name (optional)')}<input name="nameSi" lang="si" maxLength={60} placeholder="උදා: ට්‍රේඩිං" /></label>
+            <button className="btn"><Icon name="plus" />{t(busy ? 'Saving...' : 'Add category')}</button>
+          </div>
+        </fieldset>
+        <small className="cat-add__hint">{t('Picture: JPG or PNG, 16:9 looks best')} · {t('up to {n} MB', { n: MAX_IMAGE_MB })}</small>
+        {pictureError && <p className="up__err" role="alert">{t(pictureError, { n: MAX_IMAGE_MB })}</p>}
+        {percent !== null && (
+          <div className="upl" role="progressbar" aria-label={t('Uploading picture')} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+            <span>{t('Uploading picture')}</span><b>{percent}%</b>
+            <i><i style={{ width: `${percent}%` }} /></i>
+          </div>
+        )}
       </form>
 
       {categories.length === 0 ? (
@@ -266,7 +308,7 @@ export function Categories() {
             <b>{t('No categories yet')}</b>
             <p>{t('Add your own above, or start with Trading and Fiverr.')}</p>
             <div className="mc-lock__acts">
-              <button className="btn" disabled={busy} onClick={() => add(starterCategories)}>{t('Add Trading and Fiverr')}</button>
+              <button className="btn" disabled={busy} onClick={addStarters}>{t('Add Trading and Fiverr')}</button>
             </div>
           </div>
         </div>
@@ -276,10 +318,15 @@ export function Categories() {
             const n = used(c.name);
             return (
               <li key={c.id}>
-                <span className="ic"><Icon name="tag" /></span>
+                <label className={`cat-list__pic${changing === c.id ? ' is-busy' : ''}`}>
+                  <img src={categoryImage(c, courses.filter((x) => x.category === c.name))} alt="" />
+                  <span>{t(changing === c.id ? 'Uploading...' : c.image ? 'Change' : 'Add picture')}</span>
+                  <input type="file" accept="image/*" disabled={changing !== null} onChange={(e) => changePicture(c, e.target.files[0])} aria-label={t('Picture for {name}', { name: c.name })} />
+                </label>
                 <span className="cat-list__name">
                   <b>{c.name}</b>
                   <small>{n === 0 ? t('No courses yet') : n === 1 ? t('1 course') : t('{n} courses', { n })}</small>
+                  {!c.image && <small className="cat-list__warn">{t('No picture yet')}</small>}
                 </span>
                 <label className="cat-list__si">
                   <span className="vh">{t('Sinhala name for {name}', { name: c.name })}</span>

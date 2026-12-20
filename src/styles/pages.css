@@ -2537,24 +2537,85 @@ fieldset.dw__body:disabled {
   font-size: 14px;
 }
 .cat-add {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  gap: 12px;
-  align-items: end;
   margin-bottom: 20px;
   padding: 16px;
   border: 1px solid #e2f3e7;
   border-radius: 14px;
   background: #f7fdf9;
 }
-.cat-add label {
+.cat-add fieldset {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.cat-add__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+.cat-add__fields label {
   display: grid;
   gap: 6px;
   font-size: 13px;
   font-weight: 600;
   color: #2c5a45;
 }
-.cat-add input,
+.cat-add__hint {
+  display: block;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: #5b7b69;
+}
+.cat-add .upl {
+  margin-top: 10px;
+}
+.cat-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 2px dashed #b9e3c6;
+  border-radius: 12px;
+  background: #fff;
+  color: #1a9c42;
+  font-size: 12.5px;
+  font-weight: 650;
+  text-align: center;
+  cursor: pointer;
+}
+.cat-pic svg {
+  font-size: 22px;
+}
+.cat-pic:hover,
+.cat-pic:focus-within {
+  border-color: #1db44a;
+}
+.cat-pic.has-pic {
+  border-style: solid;
+}
+.cat-pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cat-pic input,
+.cat-list__pic input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.cat-add input:not([type='file']),
 .cat-list__si input {
   height: 42px;
   padding: 0 12px;
@@ -2565,7 +2626,7 @@ fieldset.dw__body:disabled {
   font-size: 14px;
   color: #10301f;
 }
-.cat-add input:focus,
+.cat-add input:not([type='file']):focus,
 .cat-list__si input:focus {
   outline: 2px solid #1db44a;
   outline-offset: 1px;
@@ -2573,6 +2634,10 @@ fieldset.dw__body:disabled {
 .cat-add .btn {
   height: 42px;
   margin: 0;
+}
+.cat-add fieldset:disabled .cat-pic {
+  opacity: 0.6;
+  cursor: wait;
 }
 .cat-list {
   display: grid;
@@ -2583,7 +2648,7 @@ fieldset.dw__body:disabled {
 }
 .cat-list li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 220px) auto;
+  grid-template-columns: 112px minmax(0, 1fr) minmax(0, 220px) auto;
   gap: 14px;
   align-items: center;
   padding: 12px 14px;
@@ -2591,15 +2656,39 @@ fieldset.dw__body:disabled {
   border-radius: 12px;
   background: #fff;
 }
-.cat-list .ic {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
+.cat-list__pic {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
   border-radius: 10px;
-  color: #1a9c42;
   background: #e8f8ed;
-  font-size: 18px;
+  cursor: pointer;
+}
+.cat-list__pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cat-list__pic span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 3px 0;
+  font-size: 11.5px;
+  font-weight: 650;
+  text-align: center;
+  color: #fff;
+  background: #04110acc;
+}
+.cat-list__pic.is-busy {
+  cursor: wait;
+}
+.cat-list__pic:focus-within {
+  outline: 2px solid #1db44a;
+  outline-offset: 2px;
+}
+.cat-list__warn {
+  color: #9a6200 !important;
 }
 .cat-list__name {
   display: grid;
@@ -2635,12 +2724,18 @@ fieldset.dw__body:disabled {
   font-weight: 700;
   text-decoration: underline;
 }
-@media (max-width: 700px) {
-  .cat-add {
+@media (max-width: 900px) {
+  .cat-add fieldset,
+  .cat-add__fields {
     grid-template-columns: 1fr;
   }
+  .cat-pic {
+    max-width: 260px;
+  }
+}
+@media (max-width: 700px) {
   .cat-list li {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: 96px minmax(0, 1fr) auto;
   }
   .cat-list__si {
     grid-column: 1 / -1;
@@ -2649,4 +2744,61 @@ fieldset.dw__body:disabled {
   .cat-list__si input {
     width: 100%;
   }
+}
+
+/* Sign up: why the address is needed */
+.r-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 400;
+  color: #4f7462;
+}
+:root[data-theme='dark'] .r-hint {
+  color: #9cc4ad;
+}
+
+/* Courses page: category cards, and the page of one category */
+.cat-title {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.cat-card .s-course__media {
+  display: block;
+}
+.cat-card .s-course__body p {
+  flex: 1;
+}
+.c-hero--cat {
+  padding: 64px 0 70px;
+}
+.cat-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid #ffffff33;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: #ffffff14;
+}
+.cat-back svg {
+  transform: scaleX(-1);
+}
+.cat-back:hover,
+.cat-back:focus-visible {
+  background: #ffffff26;
+}
+.cat-wait {
+  padding: 120px 0;
+  text-align: center;
+}
+:root[data-theme='dark'] .cat-add,
+:root[data-theme='dark'] .cat-pic {
+  background: #0c1a12;
+  border-color: #1d3a29;
 }

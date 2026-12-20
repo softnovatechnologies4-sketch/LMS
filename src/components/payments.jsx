@@ -80,7 +80,7 @@ export function PaymentDrawer({ courseId }) {
                   <label className={`ap__course${isWaiting ? ' is-off' : ''}`} key={c.id}>
                     <input type="radio" name="course" checked={picked === c.id} disabled={isWaiting} onChange={() => setPicked(c.id)} />
                     <img src={courseImage(c)} alt="" />
-                    <span><b>{t(c.title)}</b><small>{isWaiting ? t('Slip already sent') : `${t(c.category)} · ${t(c.level)}`}</small></span>
+                    <span><b>{t(c.title)}</b><small>{isWaiting ? t('Slip already sent') : t(c.category)}</small></span>
                   </label>
                 );
               })}

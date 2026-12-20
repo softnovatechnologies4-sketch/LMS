@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
 import { useLang } from '../i18n/LangContext.jsx';
-import { courseImage, levels } from '../data/courses.js';
+import { courseImage } from '../data/courses.js';
 import { checkFile, MAX_IMAGE_MB, MAX_SOURCE_GB } from '../lib/cloudinary.js';
 import Icon from './Icon.jsx';
 import { PaymentDrawer } from './payments.jsx';
@@ -94,7 +94,6 @@ export function CourseModal({ course }) {
       <p>{t(course.description)}</p>
       <div className="tags">
         <span>{t(course.category)}</span>
-        <span>{t(course.level)}</span>
         {course.duration && <span>{course.duration}</span>}
         {course.enrolled > 0 && <span>{t('{n} students', { n: course.enrolled })}</span>}
       </div>
@@ -116,7 +115,7 @@ export function CourseModal({ course }) {
 }
 
 const faqs = [
-  ['How do I find a course?', 'Open Courses, then search by keyword or filter by category and level.'],
+  ['How do I find a course?', 'Open Courses, then search by keyword or pick a category.'],
   ['Where can I see my progress?', 'Your student dashboard shows overall progress and how far you are in each course.'],
   ['Can I learn on my phone?', 'Yes. Every page adapts to phones, tablets and computers.'],
   ['How do I get help?', 'Use the form on the Contact page or email support@deliciouslyinteractive.com.'],
@@ -170,7 +169,7 @@ export const clock = (sec) => {
 const megabytes = (bytes) => `${(bytes / 1048576).toFixed(1)} MB`;
 
 // A picked file plus a link the browser can show it from. Too-big files are refused with a message.
-function useFile(kind) {
+export function useFile(kind) {
   const [file, setFile] = useState(null);
   const [error, setError] = useState('');
   const pick = (next) => {
@@ -182,7 +181,8 @@ function useFile(kind) {
     setFile({ raw: next, url: URL.createObjectURL(next) });
   };
   useEffect(() => () => file && URL.revokeObjectURL(file.url), [file]);
-  return [file, pick, error];
+  const clear = () => setFile(null);
+  return [file, pick, error, clear];
 }
 
 function UploadBar({ label, percent }) {
@@ -293,16 +293,13 @@ export function CourseDrawer({ course }) {
           {/* Optional: shown instead of the title and description when the site is in Sinhala */}
           <label>{t('Sinhala title (optional)')}<input name="titleSi" lang="si" placeholder="උදා: ඡායාරූප සංස්කරණය" defaultValue={course?.titleSi} /></label>
           <label>{t('Sinhala description (optional)')}<input name="descriptionSi" lang="si" defaultValue={course?.descriptionSi} /></label>
-          <div className="dw__row">
-            <label>
-              {t('Category')}
-              <select name="category" required defaultValue={course?.category ?? (categories.length === 1 ? categories[0] : '')}>
-                <option value="" disabled>{t('Choose a category')}</option>
-                {categories.map((c) => <option key={c} value={c}>{t(c)}</option>)}
-              </select>
-            </label>
-            <label>{t('Level')}<select name="level" defaultValue={course?.level}>{levels.map((l) => <option key={l} value={l}>{t(l)}</option>)}</select></label>
-          </div>
+          <label>
+            {t('Category')}
+            <select name="category" required defaultValue={course?.category ?? (categories.length === 1 ? categories[0] : '')}>
+              <option value="" disabled>{t('Choose a category')}</option>
+              {categories.map((c) => <option key={c} value={c}>{t(c)}</option>)}
+            </select>
+          </label>
           {categories.length === 0 && (
             <p className="up__err" role="alert">
               {t('There are no categories yet.')} <Link to="/admin/categories" onClick={closeModal}>{t('Add one under Categories')}</Link>
@@ -405,7 +402,7 @@ export function VideoModal({ course }) {
         </div>
       )}
       <h2>{t(course.title)}</h2>
-      <p>{t(course.category)} · {t(course.level)}{course.duration && ` · ${course.duration}`}</p>
+      <p>{t(course.category)}{course.duration && ` · ${course.duration}`}</p>
     </div>
   );
 }

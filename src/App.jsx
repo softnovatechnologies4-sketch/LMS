@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import SiteLayout from './components/SiteLayout.jsx';
 import Home from './pages/Home.jsx';
 import About from './pages/About.jsx';
-import Courses from './pages/Courses.jsx';
+import Courses, { CategoryCourses } from './pages/Courses.jsx';
 import Contact from './pages/Contact.jsx';
 import Register from './pages/Register.jsx';
 import StudentLayout from './pages/student/StudentLayout.jsx';
@@ -27,6 +27,7 @@ export default function App() {
         <Route path="home" element={<Home />} />
         <Route path="about" element={<About />} />
         <Route path="courses" element={<Courses />} />
+        <Route path="courses/:id" element={<CategoryCourses />} />
         <Route path="contact" element={<Contact />} />
         <Route path="register" element={<Register />} />
       </Route>

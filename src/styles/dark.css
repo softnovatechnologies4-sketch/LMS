@@ -2021,17 +2021,36 @@
   border-radius: 14px;
   background: #0c160f;
 }
-:where([data-theme='dark']) .cat-add label {
+:where([data-theme='dark']) .cat-add fieldset {
+  border: 0;
+}
+:where([data-theme='dark']) .cat-add__fields label {
   color: #e6f0eb;
 }
-:where([data-theme='dark']) .cat-add input,
+:where([data-theme='dark']) .cat-add__hint {
+  color: #a7beb1;
+}
+:where([data-theme='dark']) .cat-pic {
+  border: 2px dashed #24422d;
+  border-radius: 12px;
+  background: #181818;
+  color: #50e27d;
+}
+:where([data-theme='dark']) .cat-pic:hover,
+:where([data-theme='dark']) .cat-pic:focus-within {
+  border-color: #1db44a;
+}
+:where([data-theme='dark']) .cat-pic.has-pic {
+  border-style: solid;
+}
+:where([data-theme='dark']) .cat-add input:not([type='file']),
 :where([data-theme='dark']) .cat-list__si input {
   border: 1px solid #24422d;
   border-radius: 10px;
   background: #181818;
   color: #e6f0ea;
 }
-:where([data-theme='dark']) .cat-add input:focus,
+:where([data-theme='dark']) .cat-add input:not([type='file']):focus,
 :where([data-theme='dark']) .cat-list__si input:focus {
   outline: 2px solid #1db44a;
   outline-offset: 1px;
@@ -2041,10 +2060,20 @@
   border-radius: 12px;
   background: #181818;
 }
-:where([data-theme='dark']) .cat-list .ic {
+:where([data-theme='dark']) .cat-list__pic {
   border-radius: 10px;
-  color: #50e27d;
   background: #17301f;
+}
+:where([data-theme='dark']) .cat-list__pic span {
+  color: #fff;
+  background: #04110acc;
+}
+:where([data-theme='dark']) .cat-list__pic:focus-within {
+  outline: 2px solid #1db44a;
+  outline-offset: 2px;
+}
+:where([data-theme='dark']) .cat-list__warn {
+  color: #ffb533 !important;
 }
 :where([data-theme='dark']) .cat-list__name b {
   color: #e6f0ea;
@@ -2063,4 +2092,25 @@
 }
 :where([data-theme='dark']) .up__err a {
   color: inherit;
+}
+:where([data-theme='dark']) .r-hint {
+  color: #a4c1b3;
+}
+:root:where([data-theme='dark'])[data-theme='dark'] .r-hint {
+  color: #9cc4ad;
+}
+:where([data-theme='dark']) .cat-back {
+  border: 1px solid #ffffff33;
+  border-radius: 99px;
+  color: #fff;
+  background: #ffffff14;
+}
+:where([data-theme='dark']) .cat-back:hover,
+:where([data-theme='dark']) .cat-back:focus-visible {
+  background: #ffffff26;
+}
+:root:where([data-theme='dark'])[data-theme='dark'] .cat-add,
+:root:where([data-theme='dark'])[data-theme='dark'] .cat-pic {
+  background: #0c1a12;
+  border-color: #1d3a29;
 }

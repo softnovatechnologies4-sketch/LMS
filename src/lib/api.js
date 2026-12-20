@@ -3,7 +3,7 @@
 // Firestore collections (security rules: firestore.rules):
 //   users/{uid}         name, email, phone, address, nic, role ('student'|'admin'), access [courseIds],
 //                       progress {courseId: 0-100}, position {courseId: seconds}, createdAt
-//   courses/{id}        title, titleSi, description, descriptionSi, category, level, duration,
+//   courses/{id}        title, titleSi, description, descriptionSi, category, duration,
 //                       image (file in public/img) or thumb (Cloudinary link), hasVideo, enrolled, createdAt
 //   courseVideos/{id}   url, publicId. Kept apart so only students with access can read the link.
 //   requests/{id}       studentId, courseId, courseTitle, name, address, email, nic, status, createdAt
@@ -12,7 +12,7 @@
 //                       (activity feed, notifications and the admin's recent list)
 //   messages/{id}       name, email, subject, message, createdAt (Contact page)
 //   dailyStats/{date}   views (videos started that day)
-//   categories/{id}     name, nameSi, createdAt (course categories, managed by the admin)
+//   categories/{id}     name, nameSi, image (Cloudinary link), createdAt (managed by the admin)
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
@@ -228,8 +228,18 @@ export async function getVideo(id) {
 // The admin's list of course categories. names: [{ name, nameSi }].
 export async function addCategories(names) {
   const batch = writeBatch(db);
-  names.forEach(({ name, nameSi = '' }) => batch.set(newDoc('categories'), { name, nameSi, createdAt: now() }));
+  names.forEach(({ name, nameSi = '' }) => batch.set(newDoc('categories'), { name, nameSi, image: '', createdAt: now() }));
   await batch.commit();
+}
+// One new category with its picture (uploaded first, so a failed upload adds nothing).
+export async function addCategory({ name, nameSi = '', imageFile, onProgress }) {
+  const ref = newDoc('categories');
+  const image = imageFile ? (await uploadFile(imageFile, { kind: 'image', folder: 'categories', onProgress })).url : '';
+  await setDoc(ref, { name, nameSi, image, createdAt: now() });
+}
+export async function setCategoryImage(id, file) {
+  const up = await uploadFile(file, { kind: 'image', folder: 'categories' });
+  await updateDoc(doc(db, 'categories', id), { image: up.url });
 }
 export const updateCategory = (id, fields) => updateDoc(doc(db, 'categories', id), fields);
 export const deleteCategory = (id) => deleteDoc(doc(db, 'categories', id));

@@ -91,7 +91,8 @@ export default function Register() {
             </div>
             <label className="s-input">
               <span>{t('Address')}</span>
-              <textarea {...field('address')} rows={2} placeholder={t('House no., street, town')} autoComplete="street-address" />
+              <textarea {...field('address')} rows={2} placeholder={t('House no., street, town')} autoComplete="street-address" aria-describedby="address-why" />
+              <small className="r-hint" id="address-why">{t('We post tutes and study materials to your home, so please give your full address.')}</small>
             </label>
             <div className="s-form__row">
               <label className="s-input r-pass">
