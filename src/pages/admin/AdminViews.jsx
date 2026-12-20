@@ -279,7 +279,7 @@ export function Categories() {
                 <span className="ic"><Icon name="tag" /></span>
                 <span className="cat-list__name">
                   <b>{c.name}</b>
-                  <small>{n ? t('{n} courses', { n }) : t('No courses yet')}</small>
+                  <small>{n === 0 ? t('No courses yet') : n === 1 ? t('1 course') : t('{n} courses', { n })}</small>
                 </span>
                 <label className="cat-list__si">
                   <span className="vh">{t('Sinhala name for {name}', { name: c.name })}</span>

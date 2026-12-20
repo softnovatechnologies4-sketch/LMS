@@ -2013,3 +2013,54 @@
       #06240f;
   }
 }
+:where([data-theme='dark']) .cat-intro {
+  color: #a4c1b3;
+}
+:where([data-theme='dark']) .cat-add {
+  border: 1px solid #24422d;
+  border-radius: 14px;
+  background: #0c160f;
+}
+:where([data-theme='dark']) .cat-add label {
+  color: #e6f0eb;
+}
+:where([data-theme='dark']) .cat-add input,
+:where([data-theme='dark']) .cat-list__si input {
+  border: 1px solid #24422d;
+  border-radius: 10px;
+  background: #181818;
+  color: #e6f0ea;
+}
+:where([data-theme='dark']) .cat-add input:focus,
+:where([data-theme='dark']) .cat-list__si input:focus {
+  outline: 2px solid #1db44a;
+  outline-offset: 1px;
+}
+:where([data-theme='dark']) .cat-list li {
+  border: 1px solid #24422d;
+  border-radius: 12px;
+  background: #181818;
+}
+:where([data-theme='dark']) .cat-list .ic {
+  border-radius: 10px;
+  color: #50e27d;
+  background: #17301f;
+}
+:where([data-theme='dark']) .cat-list__name b {
+  color: #e6f0ea;
+}
+:where([data-theme='dark']) .cat-list__name small {
+  color: #a7beb1;
+}
+:where([data-theme='dark']) .sub .cat-list .btn.yt__del {
+  background: transparent;
+  border: 1px solid #422425;
+  color: #c0343a;
+  box-shadow: none;
+}
+:where([data-theme='dark']) .sub .cat-list .btn.yt__del:hover:not(:disabled) {
+  background: #160c0c;
+}
+:where([data-theme='dark']) .up__err a {
+  color: inherit;
+}

@@ -40,7 +40,8 @@
   background: #3a1416;
   color: #ff9a9e;
 }
-:root[data-theme='dark'] .sub .yt__acts .yt__del {
+:root[data-theme='dark'] .sub .yt__acts .yt__del,
+:root[data-theme='dark'] .sub .cat-list .btn.yt__del {
   border-color: #5a2326;
   color: #ff8a8e;
 }

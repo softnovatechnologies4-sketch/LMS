@@ -2613,8 +2613,18 @@ fieldset.dw__body:disabled {
   font-size: 13px;
   color: #5b7b69;
 }
-.cat-list .btn {
+.sub .cat-list .btn.yt__del {
+  height: 36px;
   margin: 0;
+  padding: 0 16px;
+  font-size: 13px;
+  background: transparent;
+  border: 1px solid #f1c4c6;
+  color: #c0343a;
+  box-shadow: none;
+}
+.sub .cat-list .btn.yt__del:hover:not(:disabled) {
+  background: #fdeeee;
 }
 .cat-list .btn:disabled {
   opacity: 0.45;
