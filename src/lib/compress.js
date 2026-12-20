@@ -32,7 +32,16 @@ export async function compressVideo(file, { onProgress } = {}) {
   const input = new mb.Input({ source: new mb.BlobSource(file), formats: mb.ALL_FORMATS });
   try {
     const picture = await input.getPrimaryVideoTrack().catch(() => null);
-    if (!picture) throw new UploadError('This file could not be read as a video. Try an MP4 file.');
+    if (!picture) {
+      if (file.size <= UPLOAD_LIMIT) return file; // Cloudinary can still read it
+      throw new UploadError('This file could not be read as a video. Try an MP4 file.');
+    }
+    // Phone videos (HEVC/H.265, .mov) cannot be opened by every computer's browser.
+    if (!(await picture.canDecode().catch(() => false))) {
+      if (file.size <= UPLOAD_LIMIT) return file;
+      console.error('Cannot decode video codec', picture.codec);
+      throw new UploadError('This video format cannot be opened in this browser (often phone videos in HEVC). Convert it to MP4 (H.264) first, for example with HandBrake.');
+    }
     const sound = await input.getPrimaryAudioTrack();
     const seconds = await input.computeDuration();
     if (!(seconds > 0)) throw new UploadError('This file could not be read as a video. Try an MP4 file.');
@@ -57,13 +66,40 @@ export async function compressVideo(file, { onProgress } = {}) {
     const stats = await picture.computePacketStats(120).catch(() => null);
     const frameRate = stats?.averagePacketRate > 31 ? 30 : undefined;
 
-    // H.264 + AAC plays everywhere; the others are fallbacks for browsers that cannot encode them.
-    const videoCodec = await mb.getFirstEncodableVideoCodec(['avc', 'vp9', 'av1', 'hevc']);
-    const audioCodec = sound ? await mb.getFirstEncodableAudioCodec(['aac', 'opus']) : null;
-    if (!videoCodec || (sound && !audioCodec)) {
-      throw new UploadError('This browser cannot compress this video. Use Chrome or Edge, or convert it to MP4 first.');
+    // H.264 + AAC plays everywhere; the others are fallbacks for computers that cannot encode them.
+    // Each choice is tried in turn, first with the graphics card and then without it, because
+    // some computers say they can encode and then fail part-way.
+    const videoCodecs = await mb.getEncodableVideoCodecs(['avc', 'vp9', 'av1'], { width: 1280, height: 720, bitrate: pictureRate }).catch(() => []);
+    const audioCodecs = sound ? await mb.getEncodableAudioCodecs(['aac', 'opus']).catch(() => []) : [null];
+    const soundOk = sound ? await sound.canDecode().catch(() => false) : false;
+    if (sound && !soundOk) {
+      if (file.size <= UPLOAD_LIMIT) return file;
+      throw new UploadError('This video format cannot be opened in this browser (often phone videos in HEVC). Convert it to MP4 (H.264) first, for example with HandBrake.');
+    }
+    const plans = [];
+    for (const accel of ['no-preference', 'prefer-software'])
+      for (const videoCodec of videoCodecs)
+        for (const audioCodec of audioCodecs) plans.push({ accel, videoCodec, audioCodec });
+    if (!plans.length) {
+      if (file.size <= UPLOAD_LIMIT) return file;
+      throw new UploadError('This video could not be made smaller on this computer. Convert it to an MP4 under 100 MB (for example with HandBrake), then upload it.');
     }
 
+    let lastError = null;
+    for (const plan of plans) {
+      try {
+        return await attempt(plan);
+      } catch (error) {
+        if (error instanceof UploadError) throw error;
+        console.error('Compression try failed', plan, error);
+        lastError = error;
+        onProgress?.(0);
+      }
+    }
+    if (file.size <= UPLOAD_LIMIT) return file;
+    throw lastError ?? new UploadError('This video could not be made smaller on this computer. Convert it to an MP4 under 100 MB (for example with HandBrake), then upload it.');
+
+    async function attempt({ accel, videoCodec, audioCodec }) {
     const run = async (rate) => {
       const output = new mb.Output({
         format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), // plays before it has fully loaded
@@ -73,13 +109,11 @@ export async function compressVideo(file, { onProgress } = {}) {
         input,
         output,
         tracks: 'primary',
-        video: { ...size, frameRate, codec: videoCodec, quality: new mb.Quality({ bitrate: rate, bitrateMode: 'constant' }), forceTranscode: true },
-        audio: sound ? { codec: audioCodec, quality: new mb.Quality({ bitrate: soundRate }), forceTranscode: true } : { discard: true },
+        video: { ...size, frameRate, codec: videoCodec, quality: new mb.Quality({ bitrate: rate, bitrateMode: 'constant' }), hardwareAcceleration: accel, forceTranscode: true },
+        audio: audioCodec ? { codec: audioCodec, quality: new mb.Quality({ bitrate: soundRate }), forceTranscode: true } : { discard: true },
         showWarnings: false,
       });
-      if (!conversion.isValid) {
-        throw new UploadError('This browser cannot compress this video. Use Chrome or Edge, or convert it to MP4 first.');
-      }
+      if (!conversion.isValid) throw new Error('Conversion not valid: ' + JSON.stringify(conversion.discardedTracks.map((d) => d.reason)));
       conversion.onProgress = (p) => onProgress?.(Math.min(99, Math.round(p * 100)));
       await conversion.execute();
       return output.target.buffer;
@@ -97,10 +131,12 @@ export async function compressVideo(file, { onProgress } = {}) {
     onProgress?.(100);
     const name = file.name.replace(/\.[^.]+$/, '') + '.mp4';
     return new File([buffer], name, { type: 'video/mp4' });
+    }
   } catch (error) {
     if (error instanceof UploadError) throw error;
     console.error(error);
-    throw new UploadError('This browser cannot compress this video. Use Chrome or Edge, or convert it to MP4 first.');
+    if (file.size <= UPLOAD_LIMIT) return file;
+    throw new UploadError('This video could not be made smaller on this computer. Convert it to an MP4 under 100 MB (for example with HandBrake), then upload it.');
   } finally {
     input.dispose?.();
   }

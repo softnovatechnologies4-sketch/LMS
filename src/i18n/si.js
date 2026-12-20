@@ -422,6 +422,8 @@ const si = {
   'Making the video smaller': 'වීඩියෝව කුඩා කරමින්',
   'Long videos can take a while. Keep this page open.': 'දිගු වීඩියෝවලට ටික වේලාවක් ගත විය හැක. මෙම පිටුව විවෘතව තබන්න.',
   'This browser cannot make videos smaller. Use Chrome or Edge on a computer.': 'මෙම බ්‍රවුසරයට වීඩියෝ කුඩා කළ නොහැක. පරිගණකයක Chrome හෝ Edge භාවිතා කරන්න.',
+  'This video could not be made smaller on this computer. Convert it to an MP4 under 100 MB (for example with HandBrake), then upload it.': 'මෙම පරිගණකයේදී මෙම වීඩියෝව කුඩා කළ නොහැකි විය. එය 100 MB ට අඩු MP4 එකක් බවට හරවා (උදා: HandBrake මගින්) upload කරන්න.',
+  'This video format cannot be opened in this browser (often phone videos in HEVC). Convert it to MP4 (H.264) first, for example with HandBrake.': 'මෙම වීඩියෝ ආකෘතිය මෙම බ්‍රවුසරයේ විවෘත කළ නොහැක (බොහෝ විට HEVC phone වීඩියෝ). මුලින් එය MP4 (H.264) බවට හරවන්න, උදා: HandBrake මගින්.',
   'This file could not be read as a video. Try an MP4 file.': 'මෙම ගොනුව වීඩියෝවක් ලෙස කියවිය නොහැක. MP4 ගොනුවක් උත්සාහ කරන්න.',
   'This video is too long to fit in 100 MB. Split it into parts of up to 1 hour each.': 'මෙම වීඩියෝව MB 100 ට ගැළපීමට දිග වැඩියි. පැය 1 බැගින් කොටස්වලට බෙදන්න.',
   'This browser cannot compress this video. Use Chrome or Edge, or convert it to MP4 first.': 'මෙම බ්‍රවුසරයට මෙම වීඩියෝව කුඩා කළ නොහැක. Chrome හෝ Edge භාවිතා කරන්න, නැතහොත් මුලින් MP4 බවට හරවන්න.',
