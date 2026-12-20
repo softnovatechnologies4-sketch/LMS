@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import HeroSlider from '../components/HeroSlider.jsx';
 import Icon from '../components/Icon.jsx';
+import WhatsAppButton from '../components/WhatsAppButton.jsx';
 import { useLang } from '../i18n/LangContext.jsx';
 
 const perks = [
@@ -112,6 +113,7 @@ export default function Home() {
           </div>
         </section>
       </div>
+      <WhatsAppButton />
     </main>
   );
 }

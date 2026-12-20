@@ -1992,3 +1992,17 @@
 :where([data-theme='dark']) .yt__new--warn {
   background: #9a6200;
 }
+:where([data-theme='dark']) .wa-fab {
+  border-radius: 50%;
+  color: #fff;
+  background: #25d366;
+  box-shadow: 0 8px 24px #0b3d1f55;
+}
+:where([data-theme='dark']) .wa-fab:hover,
+:where([data-theme='dark']) .wa-fab:focus-visible {
+  box-shadow: 0 10px 28px #0b3d1f77;
+}
+:where([data-theme='dark']) .wa-fab:focus-visible {
+  outline: 3px solid #0b7a3e;
+  outline-offset: 3px;
+}

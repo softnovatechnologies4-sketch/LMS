@@ -413,6 +413,8 @@ const si = {
   'Full screen': 'සම්පූර්ණ තිරය',
   'Exit full screen': 'සම්පූර්ණ තිරයෙන් ඉවත් වන්න',
   'Accounts are not turned on yet. Please try again later.': 'ගිණුම් තවම සක්‍රිය කර නැත. කරුණාකර පසුව නැවත උත්සාහ කරන්න.',
+  'Chat with us on WhatsApp': 'WhatsApp හරහා අප සමඟ කතා කරන්න',
+  'Hello! I would like to know more about your courses.': 'ආයුබෝවන්! ඔබගේ පාඨමාලා ගැන තව දැනගන්න කැමතියි.',
   'Loading video...': 'වීඩියෝව පූරණය වෙමින්...',
   'You do not have access to this video.': 'ඔබට මෙම වීඩියෝවට ප්‍රවේශය නැත.',
   'Loading courses...': 'පාඨමාලා පූරණය වෙමින්...',
