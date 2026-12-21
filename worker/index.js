@@ -3,8 +3,10 @@
 //   GET  /api/video?course=<id>       a video link with the student's name, phone, email and
 //                                     address burned into the picture, so a downloaded copy
 //                                     (IDM and the like) still shows who it belongs to.
-//   POST /api/protect-video {course}  admin only: makes a video private on Cloudinary, so it
-//                                     can only be watched through the signed links above.
+//   POST /api/protect-video {course}  admin only: makes a video private on Cloudinary and cuts it
+//                                     into 90-second parts, so the burned-in details can move
+//                                     every 3 seconds in a video of any length. A few parts are
+//                                     cut per call: the site calls again until it says done.
 //   POST /api/prepare {student, courses}  admin only: starts making a student's copies as soon
 //                                     as they get access, so they need not wait when they watch.
 //
@@ -54,12 +56,16 @@ async function videoLink(request, env) {
   // Only readable by admins and students whose access list has this course (firestore.rules).
   const video = await readDoc(env, token, `courseVideos/${id}`);
   if (!video?.publicId) throw new HttpError(404, 'No video');
+  const query = new URL(request.url).searchParams;
+  // Videos cut into parts play as one stream (HLS). "single=1" asks for the one-file copy, for
+  // the rare browser that cannot play the stream.
+  if (video.parts > 0 && query.get('single') !== '1') return partsLink(env, me, video, query.get('ahead'));
 
   const { url, type, transformation } = await copyFor(env, me, video);
   // Cloudinary makes each student's copy the first time it is asked for. Long videos are made
   // in the background; the player asks again until it is ready.
   const head = await fetch(url, { method: 'HEAD' });
-  if (head.ok) return { url, ready: true };
+  if (finished(head)) return { url, ready: true };
   // Why it is not ready, for the admin's screen: Cloudinary's status and its error text.
   let reason = `Cloudinary ${head.status} ${head.headers.get('x-cld-error') ?? ''}`.trim();
   const notReady = () => {
@@ -67,6 +73,15 @@ async function videoLink(request, env) {
     return { url: null, ready: false, ...(me.role === 'admin' ? { reason } : {}) };
   };
   if (head.status === 423) return notReady(); // still being made
+  if (head.ok) {
+    // Cloudinary would make the copy while it plays (wrong timeline, no seeking), so it is
+    // made in the background now and the player asks again until it is finished.
+    reason = 'copy being made';
+    await cloudinaryApi(env, 'explicit', { public_id: video.publicId, type, eager: `${transformation}/mp4`, eager_async: 'true' }).catch((error) => {
+      reason += ` | background: ${error.message}`;
+    });
+    return notReady();
+  }
 
   if (head.status === 401) {
     // Is it our key, or how the watermark is written? A signed link with no watermark tells.
@@ -79,7 +94,7 @@ async function videoLink(request, env) {
       const sdkStyle = transformation.replace(/\$\(w\)/g, '%24%28w%29');
       const other = await signedLink(env, type, `${sdkStyle}/${video.publicId}.mp4`);
       const otherHead = await fetch(other, { method: 'HEAD' });
-      if (otherHead.ok) return { url: other, ready: true };
+      if (finished(otherHead)) return { url: other, ready: true };
       reason += ` | plain link ${plainHead.status}, SDK-style ${otherHead.status} ${otherHead.headers.get('x-cld-error') ?? ''}`;
       if (otherHead.status === 423) return notReady();
     }
@@ -98,7 +113,7 @@ async function videoLink(request, env) {
         return notReady();
       }
       const check = await fetch(link, { method: 'HEAD' });
-      if (check.ok) return { url: link, ready: true };
+      if (finished(check)) return { url: link, ready: true };
       reason += ` | their link ${check.status} ${check.headers.get('x-cld-error') ?? ''}`;
       return notReady();
     } catch (error) {
@@ -113,6 +128,61 @@ async function videoLink(request, env) {
   }
   return notReady();
 }
+
+// ---------- videos cut into parts ----------
+
+// Each part is 90 seconds: 30 places x 3 seconds, which fits in one link.
+const PART = 90;
+const EVERY = 3;
+
+const partCount = (duration) => Math.max(1, Math.ceil((duration - 0.5) / PART));
+const partLength = (video, k) => (k < video.parts - 1 ? PART : Math.max(1, video.duration - PART * (video.parts - 1)));
+const partPath = (person, video, k) => `${watermark(person, partLength(video, k))}/${video.publicId}_p${k}.ts`;
+
+// The student's stream: a playlist of their own copies of every part. Cloudinary makes a copy
+// the first time it is asked for, so the first parts are made before the player starts and the
+// next ones while it plays ("ahead" = the part now playing).
+async function partsLink(env, me, video, ahead) {
+  const make = (from, count) =>
+    Promise.all(
+      Array.from({ length: Math.max(0, Math.min(count, video.parts - from)) }, (_, j) =>
+        cloudinaryApi(env, 'explicit', {
+          public_id: `${video.publicId}_p${from + j}`,
+          type: 'authenticated',
+          eager: `${watermark(me, partLength(video, from + j))}/ts`,
+          eager_async: 'true',
+        }).catch((error) => console.error('make part', from + j, error.message)),
+      ),
+    );
+  if (ahead != null) {
+    const k = Math.max(0, Math.min(video.parts - 1, Number.parseInt(ahead, 10) || 0));
+    await make(k + 1, 2);
+    return { started: true };
+  }
+
+  const links = await Promise.all(Array.from({ length: video.parts }, (_, k) => signedLink(env, 'authenticated', partPath(me, video, k))));
+  const head = await fetch(links[0], { method: 'HEAD' });
+  if (!finished(head)) {
+    // The first part is not made yet: make the first few in the background and wait for them.
+    if (head.status !== 423) await make(0, 3);
+    const reason = `parts: first part ${head.status} ${head.headers.get('x-cld-error') ?? ''}`.trim();
+    return { url: null, ready: false, ...(me.role === 'admin' ? { reason } : {}) };
+  }
+  const lines = ['#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-PLAYLIST-TYPE:VOD', `#EXT-X-TARGETDURATION:${PART + 1}`, '#EXT-X-MEDIA-SEQUENCE:0'];
+  links.forEach((link, k) => {
+    // Each part starts its own clock, which the player is told about.
+    if (k) lines.push('#EXT-X-DISCONTINUITY');
+    lines.push(`#EXTINF:${partLength(video, k).toFixed(3)},`, link);
+  });
+  lines.push('#EXT-X-ENDLIST');
+  return { ready: true, playlist: `${lines.join('\n')}\n`, duration: video.duration };
+}
+
+// A copy is finished when Cloudinary sends it whole: with its size and seeking allowed. Before
+// that, Cloudinary makes it while it plays, and the player then has a wrong timeline and cannot
+// skip ahead, so the student waits on "Preparing" instead.
+const finished = (response) =>
+  response.ok && /bytes/i.test(response.headers.get('accept-ranges') ?? '') && Number(response.headers.get('content-length')) > 0;
 
 // The signed link to one person's copy of a video.
 async function copyFor(env, person, video) {
@@ -140,6 +210,15 @@ async function prepare(request, env) {
     ids.map(async (id) => {
       const video = await readDoc(env, token, `courseVideos/${id}`).catch(() => null);
       if (!video?.publicId) return { course: id, started: false };
+      if (video.parts > 0) {
+        // The first part, so the video starts at once; the rest are made while it plays.
+        try {
+          await cloudinaryApi(env, 'explicit', { public_id: `${video.publicId}_p0`, type: 'authenticated', eager: `${watermark(student, partLength(video, 0))}/ts`, eager_async: 'true' });
+          return { course: id, started: true };
+        } catch (error) {
+          return { course: id, started: false, error: error.message };
+        }
+      }
       const { type, transformation } = await copyFor(env, student, video);
       try {
         await cloudinaryApi(env, 'explicit', { public_id: video.publicId, type, eager: `${transformation}/mp4`, eager_async: 'true' });
@@ -163,7 +242,10 @@ const STOPS = 30;
 // thirtieth of the video (so_/eo_ in percent). The text is set once, in the variable $w.
 // The box's width is set as a share of the video's width from its longest line, so the letters
 // are the same size at 360p and at 720p, for short and long details alike.
-export function watermark(person) {
+//
+// For a part of a cut video, `seconds` is its length: the mark then moves every 3 seconds, and
+// the last place stays until the part ends.
+export function watermark(person, seconds) {
   const clean = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
   const name = clean(person.name, 35);
   const phone = clean(person.phone, 20);
@@ -178,9 +260,15 @@ export function watermark(person) {
     const cell = (i * 7) % STOPS;
     const x = (0.03 + ((cell % 6) / 5) * room).toFixed(2);
     const y = (0.04 + Math.floor(cell / 6) * 0.165).toFixed(2); // 0.04 .. 0.70 of the height
-    const from = +((i * 100) / STOPS).toFixed(1);
-    const to = +(((i + 1) * 100) / STOPS).toFixed(1);
-    layers.push(`l_text:Arial_60_bold:$(w),co_white,b_rgb:00000059,o_60,w_${width.toFixed(2)},fl_relative/fl_layer_apply,g_north_west,x_${x},y_${y},so_${from}p,eo_${to}p`);
+    let when;
+    if (seconds) {
+      const last = Math.min(STOPS, Math.max(1, Math.ceil(seconds / EVERY))) - 1;
+      if (i > last) break;
+      when = i === last ? `so_${i * EVERY}` : `so_${i * EVERY},eo_${(i + 1) * EVERY}`;
+    } else {
+      when = `so_${+((i * 100) / STOPS).toFixed(1)}p,eo_${+(((i + 1) * 100) / STOPS).toFixed(1)}p`;
+    }
+    layers.push(`l_text:Arial_60_bold:$(w),co_white,b_rgb:00000059,o_60,w_${width.toFixed(2)},fl_relative/fl_layer_apply,g_north_west,x_${x},y_${y},${when}`);
   }
   return [`$w_!${text}!`, ...layers].join('/');
 }
@@ -250,18 +338,52 @@ async function protectVideo(request, env) {
   if (me?.role !== 'admin') throw new HttpError(403, 'Admins only');
   const video = await readDoc(env, token, `courseVideos/${id}`);
   if (!video?.publicId) throw new HttpError(404, 'No video');
-  if (video.type === 'authenticated') return { protected: true, changed: false };
+  let changed = false;
+  if (video.type !== 'authenticated') {
+    // Same name, but private: the old public link stops working.
+    await cloudinaryApi(env, 'rename', {
+      from_public_id: video.publicId,
+      to_public_id: video.publicId,
+      type: 'upload',
+      to_type: 'authenticated',
+      invalidate: 'true',
+    });
+    await writeFields(env, token, `courseVideos/${id}`, { type: 'authenticated', url: '' });
+    changed = true;
+  }
+  if (video.parts > 0) return { protected: true, changed, done: true, parts: video.parts, partsDone: video.parts };
 
-  // Same name, but private: the old public link stops working.
-  await cloudinaryApi(env, 'rename', {
-    from_public_id: video.publicId,
-    to_public_id: video.publicId,
-    type: 'upload',
-    to_type: 'authenticated',
-    invalidate: 'true',
-  });
-  await writeFields(env, token, `courseVideos/${id}`, { type: 'authenticated', url: '' });
-  return { protected: true, changed: true };
+  // Cut into 90-second parts, each its own private video, a few per call.
+  let duration = video.duration;
+  if (!(duration > 0)) {
+    const basic = `Basic ${btoa(`${env.CLOUDINARY_API_KEY}:${env.CLOUDINARY_API_SECRET}`)}`;
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/video/authenticated/${video.publicId}?media_metadata=true`, { headers: { authorization: basic } });
+    const info = await response.json().catch(() => ({}));
+    duration = Number(info.duration ?? info.video_metadata?.duration);
+    if (!(duration > 0)) throw new Error(`Cloudinary did not give the video's length (${response.status})`);
+  }
+  const parts = partCount(duration);
+  let done = Math.max(0, Number(video.partsDone) || 0);
+  const started = Date.now();
+  while (done < parts && Date.now() - started < 20000) {
+    const path = `so_${done * PART}${done < parts - 1 ? `,eo_${(done + 1) * PART}` : ''}/${video.publicId}.mp4`;
+    await cloudinaryApi(env, 'upload', {
+      file: await signedLink(env, 'authenticated', path),
+      public_id: `${video.publicId}_p${done}`,
+      type: 'authenticated',
+      overwrite: 'true',
+      invalidate: 'true',
+    });
+    done += 1;
+  }
+  if (done < parts) {
+    await writeFields(env, token, `courseVideos/${id}`, { duration, partsDone: done });
+    return { protected: true, changed, done: false, parts, partsDone: done };
+  }
+  await writeFields(env, token, `courseVideos/${id}`, { duration, partsDone: done, parts });
+  // Browsers that remember the old one-file link ask again.
+  await writeFields(env, token, `courses/${id}`, { videoAt: Date.now() });
+  return { protected: true, changed: true, done: true, parts, partsDone: done };
 }
 
 // ---------- helpers ----------
@@ -310,10 +432,13 @@ async function writeFields(env, token, path, fields) {
   const response = await fetch(`${docUrl(env, path)}?${mask}`, {
     method: 'PATCH',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, { stringValue: v }])) }),
+    body: JSON.stringify({ fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, toValue(v)])) }),
   });
   if (!response.ok) throw new Error(`Firestore write ${response.status}`);
 }
+
+const toValue = (v) =>
+  typeof v === 'number' ? (Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v }) : { stringValue: String(v) };
 
 function fromValue(v) {
   if ('stringValue' in v) return v.stringValue;
@@ -327,10 +452,11 @@ function fromValue(v) {
 }
 const fromFields = (fields) => Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, fromValue(v)]));
 
-// A signed call to Cloudinary's upload API (rename, explicit).
+// A signed call to Cloudinary's upload API (upload, rename, explicit).
 async function cloudinaryApi(env, action, params) {
   const all = { ...params, timestamp: String(Math.floor(Date.now() / 1000)) };
-  const toSign = Object.keys(all).sort().map((k) => `${k}=${all[k]}`).join('&');
+  // Cloudinary signs every parameter except the file itself.
+  const toSign = Object.keys(all).filter((k) => k !== 'file').sort().map((k) => `${k}=${all[k]}`).join('&');
   const hash = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(toSign + env.CLOUDINARY_API_SECRET));
   const signature = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
   const form = new FormData();

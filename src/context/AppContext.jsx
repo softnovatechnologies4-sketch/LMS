@@ -265,6 +265,7 @@ function Provider({ children }) {
       submitPayment: (courseId, details) =>
         run(() => api.submitPayment(student, courseById(courseId), details), t('Slip sent. The admin will check it and open the course for you.')),
       getVideo: api.getVideo,
+      makeAhead: api.makeAhead,
       protectVideo: api.protectVideo,
       diagnoseVideo: api.diagnoseVideo,
       // Called by the video player. Failures stay quiet so watching is never interrupted.

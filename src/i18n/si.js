@@ -3,6 +3,7 @@
 // {name}-style slots are filled in by the code and must stay in the Sinhala text.
 
 const si = {
+  'Protecting the video': 'වීඩියෝව ආරක්ෂා කරමින්',
   // ---------- header, footer, shared ----------
   Home: 'මුල් පිටුව',
   Courses: 'පාඨමාලා',

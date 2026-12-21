@@ -223,7 +223,7 @@ export function CourseDrawer({ course }) {
     if (!ready || busy) return;
     const form = Object.fromEntries(new FormData(event.currentTarget));
     const fields = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()]));
-    setProgress({ compress: video ? 0 : null, thumb: thumb ? 0 : null, video: video ? 0 : null });
+    setProgress({ compress: video ? 0 : null, thumb: thumb ? 0 : null, video: video ? 0 : null, protect: video ? 0 : null });
     const ok = await saveCourse({
       id: course?.id,
       fields: { ...fields, duration },
@@ -315,6 +315,7 @@ export function CourseDrawer({ course }) {
             {progress.compress !== null && progress.compress < 100 && <small>{t('Long videos can take a while. Keep this page open.')}</small>}
             {progress.thumb !== null && <UploadBar label={t('Uploading thumbnail')} percent={progress.thumb} />}
             {progress.video !== null && <UploadBar label={t('Uploading video')} percent={progress.video} />}
+            {progress.protect !== null && <UploadBar label={t('Protecting the video')} percent={progress.protect} />}
             {progress.compress === null && progress.thumb === null && progress.video === null && <small>{t('Saving...')}</small>}
           </div>
         ) : (
@@ -333,11 +334,12 @@ export function CourseDrawer({ course }) {
 // and to students with access. Students continue where they stopped, and their progress is saved.
 export function VideoModal({ course }) {
   const { t } = useLang();
-  const { getVideo, saveProgress, countView, student, user, openDrawer, isAdmin } = useApp();
+  const { getVideo, makeAhead, saveProgress, countView, student, user, openDrawer, isAdmin } = useApp();
   // The watermark shows the student's phone and address, so both are needed to watch.
   const missing = student && !(student.phone?.trim() && student.address?.trim());
   const [state, setState] = useState({ status: course.hasVideo ? 'loading' : 'none' });
   const [retry, setRetry] = useState(0); // goes up when a remembered link stops working
+  const [single, setSingle] = useState(false); // this browser cannot play a playlist
   // The element stays here after the pop-up closes, so the last position can still be saved.
   const player = useRef(null);
   const keepPlayer = (el) => { if (el) player.current = el; };
@@ -350,15 +352,15 @@ export function VideoModal({ course }) {
   // starts at once. It is remembered with the details burned into it, so new details (a new
   // phone number, say) get a new copy. If a remembered link stops working, a new one is asked for.
   const who = user ? [user.name, user.phone, user.email, user.address].map((v) => String(v ?? '').trim()).join('|') : '';
-  const remembered = user ? `ep-video:${user.id}:${course.id}:${course.videoAt ?? 0}` : '';
+  const remembered = user ? `ep-video:${user.id}:${course.id}:${course.videoAt ?? 0}${single ? ':single' : ''}` : '';
   useEffect(() => {
     // Without a phone and address there is nothing to burn in, so the copy is not asked for yet.
     if (!course.hasVideo || missing) return undefined;
     if (retry === 0) {
       try {
         const saved = JSON.parse(localStorage.getItem(remembered) ?? 'null');
-        if (saved?.who === who && saved.url) {
-          setState({ status: 'ready', url: saved.url, saved: true });
+        if (saved?.who === who && (saved.url || saved.playlist)) {
+          setState({ status: 'ready', url: saved.url, playlist: saved.playlist, saved: true });
           return undefined;
         }
       } catch {
@@ -369,14 +371,14 @@ export function VideoModal({ course }) {
     let timer;
     let tries = 0;
     const ask = () =>
-      getVideo(course.id)
+      getVideo(course.id, { single })
         .then((video) => {
           if (!live) return;
           if (!video) setState({ status: 'none' });
           else if (video.ready) {
-            setState({ status: 'ready', url: video.url });
+            setState({ status: 'ready', url: video.url, playlist: video.playlist });
             try {
-              localStorage.setItem(remembered, JSON.stringify({ who, url: video.url }));
+              localStorage.setItem(remembered, JSON.stringify({ who, url: video.url, playlist: video.playlist }));
             } catch {
               // storage full or blocked: it is asked for again next time
             }
@@ -394,11 +396,52 @@ export function VideoModal({ course }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [course.id, course.hasVideo, missing, getVideo, retry, remembered, who]);
+  }, [course.id, course.hasVideo, missing, getVideo, retry, remembered, who, single]);
+
+  // A video cut into parts plays as one stream through hls.js (loaded only when needed). While
+  // part k plays, the next parts are made, so the student never waits between parts.
+  const playlist = state.status === 'ready' ? state.playlist : null;
+  useEffect(() => {
+    const v = player.current;
+    if (!playlist || !v) return undefined;
+    let hls;
+    let gone = false;
+    const source = URL.createObjectURL(new Blob([playlist], { type: 'application/vnd.apple.mpegurl' }));
+    import('hls.js/light').then(({ default: Hls }) => {
+      if (gone) return;
+      if (!Hls.isSupported()) {
+        setSingle(true); // older Safari: the one-file copy instead
+        return;
+      }
+      // Cloudinary may still be making a part the first time it is asked for: wait for it.
+      const slow = { maxTimeToFirstByteMs: 150000, maxLoadTimeMs: 300000, timeoutRetry: { maxNumRetry: 3, retryDelayMs: 2000, maxRetryDelayMs: 8000 }, errorRetry: { maxNumRetry: 6, retryDelayMs: 3000, maxRetryDelayMs: 15000 } };
+      hls = new Hls({ maxBufferLength: 120, maxMaxBufferLength: 240, fragLoadPolicy: { default: slow } });
+      const asked = new Set();
+      hls.on(Hls.Events.FRAG_CHANGED, (_, data) => {
+        if (asked.has(data.frag.sn)) return;
+        asked.add(data.frag.sn);
+        makeAhead(course.id, data.frag.sn);
+      });
+      hls.on(Hls.Events.ERROR, (_, data) => {
+        if (data.fatal) onError();
+      });
+      hls.loadSource(source);
+      hls.attachMedia(v);
+    });
+    return () => {
+      gone = true;
+      hls?.destroy();
+      URL.revokeObjectURL(source);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playlist, course.id, makeAhead]);
 
   // A remembered link that no longer plays (video replaced, access changed): forget it, ask again.
   const onError = () => {
-    if (!state.saved) return;
+    if (!state.saved) {
+      if (playlist) setState({ status: 'failed' });
+      return;
+    }
     localStorage.removeItem(remembered);
     setState({ status: 'loading' });
     setRetry((n) => n + 1);
@@ -441,7 +484,7 @@ export function VideoModal({ course }) {
         <div className="vm__stage" onContextMenu={(e) => e.preventDefault()}>
         <video
           ref={keepPlayer}
-          src={state.url}
+          src={state.playlist ? undefined : state.url}
           poster={poster}
           controls
           autoPlay

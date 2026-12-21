@@ -27,35 +27,70 @@ export function checkFile(file, kind) {
 /**
  * Upload one file. kind: 'image' | 'video' | 'slip'. folder: a Cloudinary folder name.
  * onProgress gets 0-100. Resolves to { url, publicId, name, type, size, duration }.
+ *
+ * Big files go in 6 MB parts, each tried again a few times, so a short break in the
+ * internet does not lose the whole upload.
  */
-export function uploadFile(file, { kind, folder, onProgress }) {
+export async function uploadFile(file, { kind, folder, onProgress }) {
   // Slips can be photos or PDFs; 'auto' lets Cloudinary pick the right type.
   const resource = kind === 'video' ? 'video' : kind === 'slip' ? 'auto' : 'image';
+  const parts = file.size > CHUNK ? Math.ceil(file.size / CHUNK) : 1;
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  let data;
+  for (let i = 0; i < parts; i += 1) {
+    const start = i * CHUNK;
+    const end = Math.min(start + CHUNK, file.size);
+    const headers = parts > 1 ? { 'X-Unique-Upload-Id': id, 'Content-Range': `bytes ${start}-${end - 1}/${file.size}` } : {};
+    data = await sendPart(resource, parts > 1 ? file.slice(start, end) : file, file.name, folder, headers, (sent) =>
+      onProgress?.(Math.min(100, Math.round(((start + sent) / file.size) * 100))));
+  }
+  return {
+    url: data.secure_url,
+    publicId: data.public_id,
+    name: file.name,
+    type: file.type,
+    size: file.size,
+    duration: data.duration ?? null,
+  };
+}
+
+const CHUNK = 6 * 1024 * 1024;
+const TRIES = 5;
+
+// Sends one part, trying again after a short wait when the internet drops or Cloudinary is busy.
+async function sendPart(resource, blob, name, folder, headers, onSent) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await post(resource, blob, name, folder, headers, onSent);
+    } catch (error) {
+      if (!error.retry || attempt >= TRIES) throw error;
+      await new Promise((done) => setTimeout(done, 2000 * attempt));
+    }
+  }
+}
+
+function post(resource, blob, name, folder, headers, onSent) {
   const body = new FormData();
-  body.append('file', file);
+  body.append('file', blob, name);
   body.append('upload_preset', preset);
   body.append('folder', `everything-practically/${folder}`);
-
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `https://api.cloudinary.com/v1_1/${cloud}/${resource}/upload`);
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
-    xhr.onerror = () => reject(new UploadError('Upload failed. Check your internet and try again.'));
+    Object.entries(headers).forEach(([key, value]) => xhr.setRequestHeader(key, value));
+    xhr.upload.onprogress = (e) => e.lengthComputable && onSent(e.loaded * (blob.size / e.total));
+    const fail = (message, retry) => reject(Object.assign(new UploadError(message), { retry }));
+    xhr.onerror = () => fail('Upload failed. Check your internet and try again.', true);
+    xhr.ontimeout = xhr.onerror;
     xhr.onload = () => {
       let data = {};
       try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
       if (xhr.status >= 300) {
-        reject(new UploadError(data.error?.message || 'Upload failed. Check your internet and try again.'));
+        // Busy or a passing server error: worth another try. Anything else (too big, bad file): not.
+        fail(data.error?.message || 'Upload failed. Check your internet and try again.', xhr.status === 429 || xhr.status >= 500);
         return;
       }
-      resolve({
-        url: data.secure_url,
-        publicId: data.public_id,
-        name: file.name,
-        type: file.type,
-        size: file.size,
-        duration: data.duration ?? null,
-      });
+      resolve(data);
     };
     xhr.send(body);
   });

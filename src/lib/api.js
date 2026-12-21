@@ -227,7 +227,7 @@ export async function saveCourse({ id, fields, thumbFile, videoFile, onProgress 
   // Make the new video private, so it can only be watched with the student's details burned in.
   if (video) {
     try {
-      await protectVideo(ref.id);
+      await protectVideo(ref.id, (p) => onProgress?.('protect', p));
     } catch {
       throw new UploadError('The course was saved, but its video is not protected yet. Go to Settings and press Protect videos.');
     }
@@ -248,9 +248,24 @@ async function workerApi(path, options = {}) {
 // Admin: what Cloudinary says to one course's video, for finding setup problems.
 export const diagnoseVideo = (courseId) => workerApi(`/api/diagnose?course=${encodeURIComponent(courseId)}`);
 
-// Admin: makes one course's video private on Cloudinary (the old public link stops working).
-export const protectVideo = (courseId) =>
-  workerApi('/api/protect-video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ course: courseId }) });
+// Admin: makes one course's video private on Cloudinary (the old public link stops working) and
+// cuts it into 90-second parts, so the burned-in details move every 3 seconds. A few parts are
+// cut per call, so it calls again until done. onProgress gets 0-100.
+export async function protectVideo(courseId, onProgress) {
+  let changed = false;
+  for (let calls = 0; calls < 500; calls += 1) {
+    const answer = await workerApi('/api/protect-video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ course: courseId }) });
+    changed ||= answer.changed;
+    if (answer.parts) onProgress?.(Math.round((answer.partsDone / answer.parts) * 100));
+    if (answer.done !== false) return { ...answer, changed };
+  }
+  throw new Error('Cutting the video took too long');
+}
+
+// While a student watches part k, the next parts are made (fire and forget).
+export function makeAhead(id, part) {
+  workerApi(`/api/video?course=${encodeURIComponent(id)}&ahead=${part}`).catch(() => {});
+}
 
 // The files stay in Cloudinary: delete them there too if you want the space back.
 export async function deleteCourse(id) {
@@ -259,11 +274,13 @@ export async function deleteCourse(id) {
 }
 
 // The viewer's own copy of the video, with their details burned into the picture:
-// { url, ready }. ready is false while Cloudinary is still making it. null if there is no video.
+// { url, ready } or, for a video cut into parts, { playlist, ready } (an HLS playlist).
+// ready is false while Cloudinary is still making it. null if there is no video.
 // Throws an error with status 403 for students without access.
-export async function getVideo(id) {
+// single: the one-file copy, for browsers that cannot play the playlist.
+export async function getVideo(id, { single = false } = {}) {
   try {
-    return await workerApi(`/api/video?course=${encodeURIComponent(id)}`);
+    return await workerApi(`/api/video?course=${encodeURIComponent(id)}${single ? '&single=1' : ''}`);
   } catch (error) {
     if (error.status === 404) return null;
     throw error;
