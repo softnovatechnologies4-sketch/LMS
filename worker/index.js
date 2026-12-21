@@ -68,6 +68,23 @@ async function videoLink(request, env) {
   };
   if (head.status === 423) return notReady(); // still being made
 
+  if (head.status === 401) {
+    // Is it our key, or how the watermark is written? A signed link with no watermark tells.
+    const plain = await signedLink(env, type, `${video.publicId}.mp4`);
+    const plainHead = await fetch(plain, { method: 'HEAD' });
+    if (plainHead.status === 401) {
+      reason += ' | KEY: Cloudinary refuses links signed with this API secret. In Cloudflare, use the Root (first) API key and its secret from Cloudinary -> Settings -> API Keys';
+    } else {
+      // The key is fine, so try the watermark written the way Cloudinary's own SDK writes it.
+      const sdkStyle = transformation.replace(/\$\(w\)/g, '%24%28w%29');
+      const other = await signedLink(env, type, `${sdkStyle}/${video.publicId}.mp4`);
+      const otherHead = await fetch(other, { method: 'HEAD' });
+      if (otherHead.ok) return { url: other, ready: true };
+      reason += ` | plain link ${plainHead.status}, SDK-style ${otherHead.status} ${otherHead.headers.get('x-cld-error') ?? ''}`;
+      if (otherHead.status === 423) return notReady();
+    }
+  }
+
   // Otherwise Cloudinary makes the copy now and hands back its own signed link, so the link
   // works even where our own signature is refused. The video is looked for under both types,
   // in case Firestore and Cloudinary disagree about whether it is protected.
@@ -76,7 +93,8 @@ async function videoLink(request, env) {
       const made = await cloudinaryApi(env, 'explicit', { public_id: video.publicId, type: kind, eager: `${transformation}/mp4` });
       const link = made.eager?.[0]?.secure_url;
       if (!link) {
-        reason += ' | no link in answer';
+        // Long videos are made in the background; the answer then has no link yet.
+        reason += ` | copy ${made.eager?.[0]?.status ?? 'being made'}`;
         return notReady();
       }
       const check = await fetch(link, { method: 'HEAD' });
@@ -100,10 +118,12 @@ async function videoLink(request, env) {
 async function copyFor(env, person, video) {
   const type = video.type === 'authenticated' ? 'authenticated' : 'upload';
   const transformation = watermark(person);
-  const path = `${transformation}/${video.publicId}.mp4`;
-  const url = `https://res.cloudinary.com/${env.CLOUDINARY_CLOUD_NAME}/video/${type}/${await deliverySignature(path, env.CLOUDINARY_API_SECRET)}/${path}`;
+  const url = await signedLink(env, type, `${transformation}/${video.publicId}.mp4`);
   return { url, type, transformation };
 }
+
+const signedLink = async (env, type, path) =>
+  `https://res.cloudinary.com/${env.CLOUDINARY_CLOUD_NAME}/video/${type}/${await deliverySignature(path, env.CLOUDINARY_API_SECRET)}/${path}`;
 
 // Admin: asks Cloudinary to make a student's copies in the background (at most 20 courses).
 async function prepare(request, env) {
