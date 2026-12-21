@@ -168,7 +168,7 @@ export function watermark(person) {
   const name = clean(person.name, 35);
   const phone = clean(person.phone, 20);
   const lines = [[name, phone].filter(Boolean).join(' · '), clean(person.email, 45), clean(person.address, 45)].filter(Boolean);
-  const text = cloudinaryText(lines.join('\n') || 'Everything Practically');
+  const text = cloudinaryText((lines.join('\n') || 'Everything Practically').replace(/!/g, '.'));
   const longest = Math.max(...lines.map((line) => line.length), 20);
   const width = Math.min(0.55, Math.max(0.22, longest * 0.0095)); // about 22 px letters at 1280 wide
   const room = 0.94 - width; // so the box never runs off the right edge
@@ -194,8 +194,11 @@ export function cloudinaryText(text) {
 }
 
 // The "s--xxxxxxxx--" part of a signed delivery link.
+// Cloudinary decodes the text of a variable ($w_!...!) once before it checks the signature,
+// so the signature is made over that decoded text. Text in a layer is signed as written.
 export async function deliverySignature(path, secret) {
-  const hash = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(path + secret));
+  const signed = path.replace(/(\$\w+_!)([^!]*)(!)/g, (_, start, text, end) => start + decodeURIComponent(text) + end);
+  const hash = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(signed + secret));
   const base64 = btoa(String.fromCharCode(...new Uint8Array(hash))).replace(/\+/g, '-').replace(/\//g, '_');
   return `s--${base64.slice(0, 8)}--`;
 }
