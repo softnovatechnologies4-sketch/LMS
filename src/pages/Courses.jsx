@@ -5,6 +5,7 @@ import Icon from '../components/Icon.jsx';
 import { useApp } from '../context/AppContext.jsx';
 import { categoryImage } from '../data/courses.js';
 import { useLang } from '../i18n/LangContext.jsx';
+import { setPageMeta } from '../lib/pageMeta.js';
 
 // The admin's categories, each with its courses. Courses whose category is not on the list
 // (for example one that was renamed) are collected under "Other courses".
@@ -134,6 +135,17 @@ export function CategoryCourses() {
   const { coursesReady, categoriesReady } = useApp();
   const { t } = useLang();
   const group = useCatalog().find((g) => g.id === id);
+  const name = group?.name;
+  const count = group?.courses.length ?? 0;
+
+  useEffect(() => {
+    if (!name) return;
+    setPageMeta({
+      title: `${name} Courses Online | Everything Practically`,
+      description: `${count} beginner-friendly ${name} video course${count === 1 ? '' : 's'} from Everything Practically. Learn step by step, anytime, and track your progress.`,
+      path: `/courses/${id}`,
+    });
+  }, [id, name, count]);
 
   if (!group) {
     if (coursesReady && categoriesReady) return <Navigate to="/courses" replace />;

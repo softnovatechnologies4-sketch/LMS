@@ -8,6 +8,7 @@ import Icon from './Icon.jsx';
 import { PaymentDrawer } from './payments.jsx';
 import { RequestDrawer } from './requests.jsx';
 import ProfileDrawer from './ProfileDrawer.jsx';
+import { faqs } from '../seo.js';
 
 // Log in with email and password, or ask for a password reset email.
 export function LoginModal() {
@@ -113,13 +114,6 @@ export function CourseModal({ course }) {
     </>
   );
 }
-
-const faqs = [
-  ['How do I find a course?', 'Open Courses, then search by keyword or pick a category.'],
-  ['Where can I see my progress?', 'Your student dashboard shows overall progress and how far you are in each course.'],
-  ['Can I learn on my phone?', 'Yes. Every page adapts to phones, tablets and computers.'],
-  ['How do I get help?', 'Use the form on the Contact page or email support@deliciouslyinteractive.com.'],
-];
 
 export function FaqModal() {
   const { t } = useLang();

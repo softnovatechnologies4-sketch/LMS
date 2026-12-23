@@ -4,7 +4,27 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Everything Practically</title>
+    <!-- Defaults. npm run build (scripts/seo-build.mjs) writes each page's own title, description,
+         canonical link, social tags and schema; src/lib/pageMeta.js keeps them right in the app. -->
+    <meta name="description" content="Everything Practically is a Sri Lankan online learning platform with beginner-friendly, step-by-step video courses in Fiverr freelancing and trading." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta property="og:site_name" content="Everything Practically" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="si_LK" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="geo.region" content="LK-11" />
+    <meta name="geo.placename" content="Colombo" />
     <link rel="icon" href="/img/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/img/favicon.png" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+    <style>
+      /* The page text for search engines, shown only until the app starts (it replaces it). */
+      .seo-static { max-width: 720px; margin: 15vh auto; padding: 0 20px; font: 16px/1.6 Inter, system-ui, sans-serif; color: #555; }
+      .seo-static h1 { font-size: 28px; color: #111; line-height: 1.25; }
+      .seo-static nav a { margin-right: 14px; color: inherit; }
+    </style>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"

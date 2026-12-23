@@ -12,9 +12,11 @@ import * as Student from './pages/student/StudentViews.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import AdminHome from './pages/admin/AdminHome.jsx';
 import * as Admin from './pages/admin/AdminViews.jsx';
+import { usePageMeta } from './lib/pageMeta.js';
 
 export default function App() {
   const { pathname } = useLocation();
+  usePageMeta(pathname);
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [pathname]);

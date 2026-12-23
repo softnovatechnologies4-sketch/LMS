@@ -160,7 +160,7 @@ const si = {
   'Can I learn on my phone?': 'මගේ දුරකථනයෙන් ඉගෙන ගත හැකිද?',
   'Yes. Every page adapts to phones, tablets and computers.': 'ඔව්. සෑම පිටුවක්ම දුරකථන, ටැබ්ලට් සහ පරිගණක සඳහා ගැළපේ.',
   'How do I get help?': 'උදව් ලබාගන්නේ කෙසේද?',
-  'Use the form on the Contact page or email support@deliciouslyinteractive.com.': '"අමතන්න" පිටුවේ පෝරමය භාවිත කරන්න, නැතහොත් support@deliciouslyinteractive.com වෙත ඊමේල් කරන්න.',
+  'Use the form on the Contact page or email everythingpractically2024@gmail.com.': '"අමතන්න" පිටුවේ පෝරමය භාවිත කරන්න, නැතහොත් everythingpractically2024@gmail.com වෙත ඊමේල් කරන්න.',
 
   // ---------- sign up and log in ----------
   'Join for free': 'නොමිලේ එක්වන්න',
