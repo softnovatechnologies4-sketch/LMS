@@ -55,7 +55,9 @@ export async function uploadFile(file, { kind, folder, onProgress }) {
 }
 
 const CHUNK = 6 * 1024 * 1024;
-const TRIES = 5;
+const TRIES = 6;
+const STALL = 45_000; // no bytes sent for this long: send the part again
+const FINISH = 5 * 60_000; // all sent, no answer for this long: send the part again
 
 // Sends one part, trying again after a short wait when the internet drops or Cloudinary is busy.
 async function sendPart(resource, blob, name, folder, headers, onSent) {
@@ -78,11 +80,29 @@ function post(resource, blob, name, folder, headers, onSent) {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `https://api.cloudinary.com/v1_1/${cloud}/${resource}/upload`);
     Object.entries(headers).forEach(([key, value]) => xhr.setRequestHeader(key, value));
-    xhr.upload.onprogress = (e) => e.lengthComputable && onSent(e.loaded * (blob.size / e.total));
-    const fail = (message, retry) => reject(Object.assign(new UploadError(message), { retry }));
+    const fail = (message, retry) => {
+      clearTimeout(timer);
+      reject(Object.assign(new UploadError(message), { retry }));
+    };
+    // A connection can hang without an error, leaving the bar stuck for good. If nothing moves
+    // for a while the part is sent again (Cloudinary keeps the parts that already arrived).
+    // Once the part is all sent, Cloudinary may need a few minutes to finish the video.
+    let timer;
+    const watch = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        xhr.abort();
+        fail('Upload failed. Check your internet and try again.', true);
+      }, ms);
+    };
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onSent(e.loaded * (blob.size / e.total));
+      watch(STALL);
+    };
+    xhr.upload.onload = () => watch(FINISH);
     xhr.onerror = () => fail('Upload failed. Check your internet and try again.', true);
-    xhr.ontimeout = xhr.onerror;
     xhr.onload = () => {
+      clearTimeout(timer);
       let data = {};
       try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
       if (xhr.status >= 300) {
@@ -92,6 +112,7 @@ function post(resource, blob, name, folder, headers, onSent) {
       }
       resolve(data);
     };
+    watch(STALL);
     xhr.send(body);
   });
 }

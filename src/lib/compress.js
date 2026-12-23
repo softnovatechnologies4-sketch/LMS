@@ -14,7 +14,6 @@ import { MAX_VIDEO_MB, UploadError } from './cloudinary.js';
 const MB = 1024 * 1024;
 const UPLOAD_LIMIT = MAX_VIDEO_MB * MB; // what Cloudinary accepts
 const TARGET = 90 * MB; // what we aim for, leaving room for the MP4 headers
-const KEEP_RATE = 2_000_000; // files at or under this bitrate that already fit are left as they are
 const MAX_RATE = 1_500_000; // never more than this for the picture (720p lessons look good at 1.5 Mbps)
 const MIN_RATE = 150_000; // below this the picture is too poor to be worth it
 const FFMPEG_CORE = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm';
@@ -28,19 +27,20 @@ const heightFor = (rate) => (rate >= 600_000 ? 720 : rate >= 300_000 ? 480 : 360
 const even = (n) => Math.max(2, Math.round(n / 2) * 2);
 
 /**
- * Returns a file of at most 100 MB to upload: `file` itself if it already fits and is not
- * wastefully heavy, otherwise a compressed MP4. onProgress gets 0-100.
+ * Returns a file of at most 100 MB to upload: `file` itself if it already fits, otherwise a
+ * compressed MP4. onProgress gets 0-100.
  * Throws UploadError (with an English message) if the video cannot be made to fit.
  */
 export async function compressVideo(file, { onProgress } = {}) {
+  // A file Cloudinary takes goes up as it is: making it smaller in the browser is the slowest
+  // step, and the parts cut from it on Cloudinary are made at most 720p anyway (worker/index.js).
+  if (file.size <= UPLOAD_LIMIT) {
+    onProgress?.(100);
+    return file;
+  }
   const info = (await readWithMediabunny(file).catch(() => null)) ?? (await readWithFfmpeg(file).catch(() => null));
   if (!info || !(info.seconds > 0)) {
-    if (file.size <= UPLOAD_LIMIT) return file; // Cloudinary may still read it
     throw new UploadError(NOT_VIDEO);
-  }
-  if (file.size <= UPLOAD_LIMIT && (file.size * 8) / info.seconds <= KEEP_RATE) {
-    info.dispose?.();
-    return file;
   }
 
   // Share the size budget between sound and picture.

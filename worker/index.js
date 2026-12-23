@@ -333,7 +333,32 @@ async function diagnose(request, env) {
 
 // ---------- the admin's "protect" button ----------
 
+// Cloudinary says "busy" (420 while it still works on the video, 423, 5xx) for a while after
+// an upload or while copies are made: wait and try again, up to about 40 seconds.
+async function whenFree(call) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await call();
+    } catch (error) {
+      const busy = /\b(420|423|429)\b|Cloudinary \w+ 5\d\d\b|timeout|parallel processing|fetch failed/i.test(error.message);
+      if (!busy || attempt >= 5) throw error;
+      await new Promise((done) => setTimeout(done, 4000 * attempt));
+    }
+  }
+}
+
 async function protectVideo(request, env) {
+  try {
+    return await cutVideo(request, env);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    console.error('protect', error.message);
+    // Only an admin gets here (cutVideo checks first), so Cloudinary's own words are shown.
+    throw new HttpError(502, error.message);
+  }
+}
+
+async function cutVideo(request, env) {
   needSettings(env);
   const { token, uid } = signIn(request, env);
   const body = await request.json().catch(() => ({}));
@@ -345,13 +370,15 @@ async function protectVideo(request, env) {
   let changed = false;
   if (video.type !== 'authenticated') {
     // Same name, but private: the old public link stops working.
-    await cloudinaryApi(env, 'rename', {
-      from_public_id: video.publicId,
-      to_public_id: video.publicId,
-      type: 'upload',
-      to_type: 'authenticated',
-      invalidate: 'true',
-    });
+    await whenFree(() =>
+      cloudinaryApi(env, 'rename', {
+        from_public_id: video.publicId,
+        to_public_id: video.publicId,
+        type: 'upload',
+        to_type: 'authenticated',
+        invalidate: 'true',
+      }),
+    );
     await writeFields(env, token, `courseVideos/${id}`, { type: 'authenticated', url: '' });
     changed = true;
   }
@@ -370,14 +397,19 @@ async function protectVideo(request, env) {
   let done = Math.max(0, Number(video.partsDone) || 0);
   const started = Date.now();
   while (done < parts && Date.now() - started < 20000) {
-    const path = `so_${done * PART}${done < parts - 1 ? `,eo_${(done + 1) * PART}` : ''}/${video.publicId}.mp4`;
-    await cloudinaryApi(env, 'upload', {
-      file: await signedLink(env, 'authenticated', path),
-      public_id: `${video.publicId}_p${done}`,
-      type: 'authenticated',
-      overwrite: 'true',
-      invalidate: 'true',
-    });
+    // At most 720p (1280 on the long side, portrait too): smaller parts are cut and watermarked
+    // faster, use fewer Cloudinary credits and play better on phones.
+    const path = `so_${done * PART}${done < parts - 1 ? `,eo_${(done + 1) * PART}` : ''}/c_limit,w_1280,h_1280/${video.publicId}.mp4`;
+    const file = await signedLink(env, 'authenticated', path);
+    await whenFree(() =>
+      cloudinaryApi(env, 'upload', {
+        file,
+        public_id: `${video.publicId}_p${done}`,
+        type: 'authenticated',
+        overwrite: 'true',
+        invalidate: 'true',
+      }),
+    );
     done += 1;
   }
   if (done < parts) {

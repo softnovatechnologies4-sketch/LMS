@@ -395,16 +395,18 @@ export function Settings() {
     setBusy(true);
     let done = 0;
     let failed = 0;
+    let reason = '';
     for (const c of courses.filter((x) => x.hasVideo)) {
       try {
         if ((await protectVideo(c.id)).changed) done += 1;
       } catch (error) {
         console.error('protect', c.id, error);
         failed += 1;
+        reason ||= error.message; // Cloudinary's own words, e.g. that it is still busy
       }
     }
     setBusy(false);
-    showToast(failed ? t('{n} videos could not be protected. Check the Worker settings.', { n: failed }) : t('All videos are protected ({n} changed).', { n: done }));
+    showToast(failed ? `${t('{n} videos could not be protected. Check the Worker settings.', { n: failed })} (${reason})` : t('All videos are protected ({n} changed).', { n: done }));
   };
   return (
     <Panel title={t('Settings')}>

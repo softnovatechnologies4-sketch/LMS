@@ -236,7 +236,8 @@ export async function saveCourse({ id, fields, thumbFile, videoFile, onProgress 
   if (video) {
     try {
       await protectVideo(ref.id, (p) => onProgress?.('protect', p));
-    } catch {
+    } catch (error) {
+      console.error('protect', error);
       throw new UploadError('The course was saved, but its video is not protected yet. Go to Settings and press Protect videos.');
     }
   }
@@ -261,8 +262,22 @@ export const diagnoseVideo = (courseId) => workerApi(`/api/diagnose?course=${enc
 // cut per call, so it calls again until done. onProgress gets 0-100.
 export async function protectVideo(courseId, onProgress) {
   let changed = false;
+  // A failed call is tried again a few times: work already done is kept (partsDone), so a
+  // short break in the internet or a busy Cloudinary does not stop the whole video.
+  const call = async () => {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await workerApi('/api/protect-video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ course: courseId }) });
+      } catch (error) {
+        const lasting = error.status && error.status < 500; // not signed in, not admin, no video
+        if (lasting || attempt >= 4) throw error;
+        console.warn('protect: trying again', error.message);
+        await new Promise((done) => setTimeout(done, 5000 * attempt));
+      }
+    }
+  };
   for (let calls = 0; calls < 500; calls += 1) {
-    const answer = await workerApi('/api/protect-video', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ course: courseId }) });
+    const answer = await call();
     changed ||= answer.changed;
     if (answer.parts) onProgress?.(Math.round((answer.partsDone / answer.parts) * 100));
     if (answer.done !== false) return { ...answer, changed };
