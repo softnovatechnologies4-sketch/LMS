@@ -210,6 +210,11 @@ function prepareCopies(studentId, courseIds) {
 export async function saveCourse({ id, fields, thumbFile, videoFile, onProgress }) {
   const ref = id ? course(id) : newDoc('courses');
   const data = { ...fields };
+  // When a file is replaced, the old one is deleted from Cloudinary after the new one is saved.
+  const old = {
+    video: id && videoFile ? (await getDoc(doc(db, 'courseVideos', id))).data()?.publicId : null,
+    thumb: id && thumbFile ? (await getDoc(ref)).data()?.thumb : null,
+  };
   // Big videos are made to fit Cloudinary's 100 MB first, before anything is uploaded.
   const video = videoFile && await compressVideo(videoFile, { onProgress: (p) => onProgress?.('compress', p) });
   if (thumbFile) {
@@ -224,6 +229,9 @@ export async function saveCourse({ id, fields, thumbFile, videoFile, onProgress 
   }
   if (id) await updateDoc(ref, data);
   else await setDoc(ref, { ...data, hasVideo: !!videoFile, enrolled: 0, createdAt: now() });
+  if (old.video || old.thumb) {
+    deleteMedia({ videos: [old.video], images: [old.thumb] }).catch((error) => console.error('delete old files', error));
+  }
   // Make the new video private, so it can only be watched with the student's details burned in.
   if (video) {
     try {
@@ -267,10 +275,25 @@ export function makeAhead(id, part) {
   workerApi(`/api/video?course=${encodeURIComponent(id)}&ahead=${part}`).catch(() => {});
 }
 
-// The files stay in Cloudinary: delete them there too if you want the space back.
+// Deletes a course and, for good, its files in Cloudinary: the video, its parts, every student's
+// copy and the picture, so the space comes back.
 export async function deleteCourse(id) {
+  const [video, info] = await Promise.all([getDoc(doc(db, 'courseVideos', id)), getDoc(course(id))]);
   await deleteDoc(doc(db, 'courseVideos', id));
   await deleteDoc(course(id));
+  try {
+    await deleteMedia({ videos: [video.data()?.publicId], images: [info.data()?.thumb] });
+  } catch (error) {
+    console.error('delete files', error);
+    throw new UploadError('The course was deleted, but its files could not be removed from Cloudinary.');
+  }
+}
+
+// Admin: deletes files from Cloudinary for good (only the site's own).
+function deleteMedia({ videos = [], images = [] }) {
+  const body = { videos: videos.filter(Boolean), images: images.filter(Boolean) };
+  if (!body.videos.length && !body.images.length) return Promise.resolve({ deleted: 0 });
+  return workerApi('/api/delete-media', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 }
 
 // The viewer's own copy of the video, with their details burned into the picture:

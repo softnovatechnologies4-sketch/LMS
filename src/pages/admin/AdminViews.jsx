@@ -22,7 +22,7 @@ export function AdminCourses() {
     openModal(
       <ConfirmModal
         title={t('Delete "{title}"?', { title: t(c.title) })}
-        text={t('Students lose this course. The files stay in Cloudinary; delete them there if you need the space.')}
+        text={t('Students lose this course. Its video and picture are deleted from Cloudinary for good.')}
         action={t('Delete course')}
         onConfirm={() => deleteCourse(c)}
       />,

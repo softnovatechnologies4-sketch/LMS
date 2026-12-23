@@ -3,6 +3,8 @@
 // {name}-style slots are filled in by the code and must stay in the Sinhala text.
 
 const si = {
+  'Students lose this course. Its video and picture are deleted from Cloudinary for good.': 'සිසුන්ට මෙම පාඨමාලාව අහිමි වේ. එහි වීඩියෝව සහ පින්තූරය Cloudinary වෙතින් සදහටම මැකේ.',
+  'The course was deleted, but its files could not be removed from Cloudinary.': 'පාඨමාලාව මැකුවා, නමුත් එහි ගොනු Cloudinary වෙතින් ඉවත් කළ නොහැකි විය.',
   'Protecting the video': 'වීඩියෝව ආරක්ෂා කරමින්',
   // ---------- header, footer, shared ----------
   Home: 'මුල් පිටුව',
@@ -549,7 +551,6 @@ const si = {
   '"{title}" saved.': '"{title}" සුරැකුණා.',
   '"{title}" deleted.': '"{title}" මකා දැමුවා.',
   'Delete "{title}"?': '"{title}" මකන්නද?',
-  'Students lose this course. The files stay in Cloudinary; delete them there if you need the space.': 'සිසුන්ට මෙම පාඨමාලාව අහිමි වේ. ගොනු Cloudinary හි ඉතිරි වේ; ඉඩ අවශ්‍ය නම් ඒවා එහි මකන්න.',
   'Delete course': 'පාඨමාලාව මකන්න',
   Edit: 'සංස්කරණය',
   Delete: 'මකන්න',

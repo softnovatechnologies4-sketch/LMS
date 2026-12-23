@@ -2,6 +2,8 @@
 // "name" must match the Worker's name in the Cloudflare dashboard (lms.<account>.workers.dev).
 {
   "name": "lms",
+  // The client's Cloudflare account, so a deploy goes there even if you can open other accounts.
+  "account_id": "e3c1267d92228e46f9749a5f66b1b586",
   "main": "worker/index.js",
   "compatibility_date": "2025-09-01",
   "assets": {
@@ -15,7 +17,7 @@
   // Public settings for worker/index.js. The Cloudinary API key and secret are secrets: add them
   // in Cloudflare -> Workers -> lms -> Settings -> Variables and Secrets (type Secret).
   "vars": {
-    "CLOUDINARY_CLOUD_NAME": "suxbzohp",
-    "FIREBASE_PROJECT_ID": "lms-48367"
+    "CLOUDINARY_CLOUD_NAME": "sxdpnrc9",
+    "FIREBASE_PROJECT_ID": "everything-practically"
   }
 }

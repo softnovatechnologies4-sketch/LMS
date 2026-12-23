@@ -7,6 +7,9 @@
 //                                     into 90-second parts, so the burned-in details can move
 //                                     every 3 seconds in a video of any length. A few parts are
 //                                     cut per call: the site calls again until it says done.
+//   POST /api/delete-media {videos, images}  admin only: deletes a removed course's files from
+//                                     Cloudinary for good (the video, its parts and every
+//                                     student's copy, and the picture), so the space comes back.
 //   POST /api/prepare {student, courses}  admin only: starts making a student's copies as soon
 //                                     as they get access, so they need not wait when they watch.
 //
@@ -35,6 +38,7 @@ export default {
       if (pathname === '/api/video' && request.method === 'GET') return json(await videoLink(request, env));
       if (pathname === '/api/protect-video' && request.method === 'POST') return json(await protectVideo(request, env));
       if (pathname === '/api/prepare' && request.method === 'POST') return json(await prepare(request, env));
+      if (pathname === '/api/delete-media' && request.method === 'POST') return json(await deleteMedia(request, env));
       if (pathname === '/api/diagnose' && request.method === 'GET') return json(await diagnose(request, env));
       throw new HttpError(404, 'Not found');
     } catch (error) {
@@ -384,6 +388,42 @@ async function protectVideo(request, env) {
   // Browsers that remember the old one-file link ask again.
   await writeFields(env, token, `courses/${id}`, { videoAt: Date.now() });
   return { protected: true, changed: true, done: true, parts, partsDone: done };
+}
+
+// ---------- the admin deletes a course ----------
+
+// Only the site's own files can be deleted: names inside its Cloudinary folder.
+const ownName = (name) => typeof name === 'string' && /^everything-practically\/[A-Za-z0-9_\/-]{3,200}$/.test(name) && !name.includes('..');
+
+// The name of a picture from its Cloudinary link, or null for any other link.
+function imageName(env, url) {
+  const match = /^https:\/\/res\.cloudinary\.com\/([^/]+)\/image\/upload\/(?:v\d+\/)?(.+?)(?:\.\w+)?$/.exec(String(url ?? ''));
+  return match && match[1] === env.CLOUDINARY_CLOUD_NAME && ownName(match[2]) ? match[2] : null;
+}
+
+async function deleteMedia(request, env) {
+  needSettings(env);
+  const { token, uid } = signIn(request, env);
+  const me = await readDoc(env, token, `users/${uid}`);
+  if (me?.role !== 'admin') throw new HttpError(403, 'Admins only');
+  const body = await request.json().catch(() => ({}));
+  const videos = (Array.isArray(body.videos) ? body.videos : []).filter(ownName).slice(0, 10);
+  const images = (Array.isArray(body.images) ? body.images : []).map((url) => imageName(env, url)).filter(Boolean).slice(0, 10);
+  const basic = `Basic ${btoa(`${env.CLOUDINARY_API_KEY}:${env.CLOUDINARY_API_SECRET}`)}`;
+  const remove = async (query) => {
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/${query}&invalidate=true`, { method: 'DELETE', headers: { authorization: basic } });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(`Cloudinary delete ${response.status}: ${data.error?.message ?? ''}`);
+    return Object.keys(data.deleted ?? {}).filter((name) => data.deleted[name] === 'deleted').length;
+  };
+  let deleted = 0;
+  for (const name of videos) {
+    // Every name starting with the video's own: the video and its parts (name_p0, name_p1 ...),
+    // public or private. Each one's copies (every student's) go with it.
+    for (const type of ['authenticated', 'upload']) deleted += await remove(`video/${type}?prefix=${encodeURIComponent(name)}`);
+  }
+  if (images.length) deleted += await remove(`image/upload?${images.map((name) => `public_ids[]=${encodeURIComponent(name)}`).join('&')}`);
+  return { deleted };
 }
 
 // ---------- helpers ----------
