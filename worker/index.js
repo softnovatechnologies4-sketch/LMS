@@ -64,6 +64,10 @@ async function videoLink(request, env) {
   // Videos cut into parts play as one stream (HLS). "single=1" asks for the one-file copy, for
   // the rare browser that cannot play the stream.
   if (video.parts > 0 && query.get('single') !== '1') return partsLink(env, me, video, query.get('ahead'));
+  // A video uploaded in pieces plays only once it is cut into parts (Protect videos).
+  if (piecesOf(video).length > 1) {
+    return { url: null, ready: false, ...(me.role === 'admin' ? { reason: 'This video is not cut into parts yet. Press Protect videos in Settings.' } : {}) };
+  }
 
   const { url, type, transformation } = await copyFor(env, me, video);
   // Cloudinary makes each student's copy the first time it is asked for. Long videos are made
@@ -141,6 +145,13 @@ const EVERY = 3;
 
 const partCount = (duration) => Math.max(1, Math.ceil((duration - 0.5) / PART));
 const partLength = (video, k) => (k < video.parts - 1 ? PART : Math.max(1, video.duration - PART * (video.parts - 1)));
+// The uploaded files of a video: one, or for a video over 100 MB its pieces (the first has the
+// video's own name). start: where the piece begins in the whole video, in seconds.
+const piecesOf = (video) =>
+  Array.isArray(video.pieces) && video.pieces.length
+    ? video.pieces.map((p) => ({ publicId: String(p.publicId), start: Number(p.start) || 0 })).sort((a, b) => a.start - b.start)
+    : [{ publicId: video.publicId, start: 0 }];
+
 const partPath = (person, video, k) => `${watermark(person, partLength(video, k))}/${video.publicId}_p${k}.ts`;
 
 // The student's stream: a playlist of their own copies of every part. Cloudinary makes a copy
@@ -333,6 +344,14 @@ async function diagnose(request, env) {
 
 // ---------- the admin's "protect" button ----------
 
+// Makes one uploaded file private (same name); fine if an earlier call already did.
+const makePrivate = (env, piece) =>
+  whenFree(() =>
+    cloudinaryApi(env, 'rename', { from_public_id: piece.publicId, to_public_id: piece.publicId, type: 'upload', to_type: 'authenticated', invalidate: 'true' }),
+  ).catch((error) => {
+    if (!/not found/i.test(error.message)) throw error;
+  });
+
 // Cloudinary says "busy" (420 while it still works on the video, 423, 5xx) for a while after
 // an upload or while copies are made: wait and try again, up to about 40 seconds.
 async function whenFree(call) {
@@ -367,18 +386,19 @@ async function cutVideo(request, env) {
   if (me?.role !== 'admin') throw new HttpError(403, 'Admins only');
   const video = await readDoc(env, token, `courseVideos/${id}`);
   if (!video?.publicId) throw new HttpError(404, 'No video');
+  // A video over 100 MB was uploaded in pieces, each starting at a multiple of 90 seconds.
+  const pieces = piecesOf(video);
   let changed = false;
   if (video.type !== 'authenticated') {
-    // Same name, but private: the old public link stops working.
-    await whenFree(() =>
-      cloudinaryApi(env, 'rename', {
-        from_public_id: video.publicId,
-        to_public_id: video.publicId,
-        type: 'upload',
-        to_type: 'authenticated',
-        invalidate: 'true',
-      }),
-    );
+    // Same names, but private: the old public links stop working. At most 15 per call: a
+    // Worker on the free plan may make only 50 outside calls per request.
+    const from = Math.max(0, Number(video.renamed) || 0);
+    if (pieces.length - from > 15) {
+      for (const piece of pieces.slice(from, from + 15)) await makePrivate(env, piece);
+      await writeFields(env, token, `courseVideos/${id}`, { renamed: from + 15 });
+      return { protected: false, changed: true, done: false, parts: pieces.length, partsDone: 0 };
+    }
+    for (const piece of pieces.slice(from)) await makePrivate(env, piece);
     await writeFields(env, token, `courseVideos/${id}`, { type: 'authenticated', url: '' });
     changed = true;
   }
@@ -388,9 +408,10 @@ async function cutVideo(request, env) {
   let duration = video.duration;
   if (!(duration > 0)) {
     const basic = `Basic ${btoa(`${env.CLOUDINARY_API_KEY}:${env.CLOUDINARY_API_SECRET}`)}`;
-    const response = await fetch(`https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/video/authenticated/${video.publicId}?media_metadata=true`, { headers: { authorization: basic } });
+    const last = pieces[pieces.length - 1];
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/video/authenticated/${last.publicId}?media_metadata=true`, { headers: { authorization: basic } });
     const info = await response.json().catch(() => ({}));
-    duration = Number(info.duration ?? info.video_metadata?.duration);
+    duration = last.start + Number(info.duration ?? info.video_metadata?.duration);
     if (!(duration > 0)) throw new Error(`Cloudinary did not give the video's length (${response.status})`);
   }
   const parts = partCount(duration);
@@ -399,7 +420,10 @@ async function cutVideo(request, env) {
   while (done < parts && Date.now() - started < 20000) {
     // At most 720p (1280 on the long side, portrait too): smaller parts are cut and watermarked
     // faster, use fewer Cloudinary credits and play better on phones.
-    const path = `so_${done * PART}${done < parts - 1 ? `,eo_${(done + 1) * PART}` : ''}/c_limit,w_1280,h_1280/${video.publicId}.mp4`;
+    // The piece this part is in, and where the part starts inside it.
+    const piece = pieces.findLast((p) => p.start <= done * PART);
+    const from = done * PART - piece.start;
+    const path = `so_${from}${done < parts - 1 ? `,eo_${from + PART}` : ''}/c_limit,w_1280,h_1280/${piece.publicId}.mp4`;
     const file = await signedLink(env, 'authenticated', path);
     await whenFree(() =>
       cloudinaryApi(env, 'upload', {
@@ -442,17 +466,28 @@ async function deleteMedia(request, env) {
   const videos = (Array.isArray(body.videos) ? body.videos : []).filter(ownName).slice(0, 10);
   const images = (Array.isArray(body.images) ? body.images : []).map((url) => imageName(env, url)).filter(Boolean).slice(0, 10);
   const basic = `Basic ${btoa(`${env.CLOUDINARY_API_KEY}:${env.CLOUDINARY_API_SECRET}`)}`;
+  // Deleting a file also deletes everything Cloudinary made from it: every student's
+  // watermarked copy. Cloudinary deletes at most 1000 files per call ("partial"), so it is
+  // asked again until nothing is left.
   const remove = async (query) => {
-    const response = await fetch(`https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/${query}&invalidate=true`, { method: 'DELETE', headers: { authorization: basic } });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(`Cloudinary delete ${response.status}: ${data.error?.message ?? ''}`);
-    return Object.keys(data.deleted ?? {}).filter((name) => data.deleted[name] === 'deleted').length;
+    let count = 0;
+    for (let round = 0; round < 5; round += 1) {
+      const response = await fetch(`https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/resources/${query}&invalidate=true`, { method: 'DELETE', headers: { authorization: basic } });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(`Cloudinary delete ${response.status}: ${data.error?.message ?? ''}`);
+      count += Object.keys(data.deleted ?? {}).filter((name) => data.deleted[name] === 'deleted').length;
+      if (!data.partial) return count;
+    }
+    throw new Error('Cloudinary delete: too many files, try again');
   };
   let deleted = 0;
   for (const name of videos) {
-    // Every name starting with the video's own: the video and its parts (name_p0, name_p1 ...),
-    // public or private. Each one's copies (every student's) go with it.
-    for (const type of ['authenticated', 'upload']) deleted += await remove(`video/${type}?prefix=${encodeURIComponent(name)}`);
+    // The video itself, its parts (name_p0, name_p1 ...) and its pieces (name_s1 ...), public or
+    // private. Not a bare "name" prefix: that would also take "name0", another course's video.
+    for (const type of ['authenticated', 'upload']) {
+      deleted += await remove(`video/${type}?public_ids[]=${encodeURIComponent(name)}`);
+      for (const suffix of ['_p', '_s']) deleted += await remove(`video/${type}?prefix=${encodeURIComponent(name + suffix)}`);
+    }
   }
   if (images.length) deleted += await remove(`image/upload?${images.map((name) => `public_ids[]=${encodeURIComponent(name)}`).join('&')}`);
   return { deleted };

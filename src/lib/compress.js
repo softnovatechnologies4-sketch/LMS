@@ -1,10 +1,16 @@
-// Makes a course video small enough for Cloudinary before it is uploaded.
+// Gets a course video ready for Cloudinary, which takes files of up to 100 MB (free plan).
 //
-// Cloudinary's free plan takes videos of up to 100 MB, so a bigger file (up to 6 GB) is
-// re-encoded here, in the admin's browser, to an MP4 that fits: up to 720p, with the bitrate
-// worked out from the video's length. The big file is read piece by piece, never all at once.
+// videoPieces (used for every upload): a file that fits goes up as it is. A bigger one (up to
+// 6 GB, any length) is cut into pieces of about 80 MB without re-encoding it, which takes
+// seconds and keeps the picture as it was. Pieces start at whole multiples of 90 seconds, so
+// the Worker can cut each 90-second part from one piece. Only a video so heavy that 90 seconds
+// alone are over the limit (4K and the like) has its pieces re-encoded, to 720p.
 //
-// Two ways, tried in order:
+// compressVideo (the fallback, for a file the cutter cannot read) re-encodes the whole video to
+// one MP4 under 100 MB: up to 720p, with the bitrate worked out from the video's length.
+// The big file is read piece by piece, never all at once.
+//
+// Two ways to re-encode, tried in order:
 // 1. WebCodecs through the mediabunny library: fast, uses the graphics card.
 // 2. ffmpeg (WebAssembly): slower, but works on any computer, also where (1) fails.
 // Both libraries are loaded only when a video is compressed.
@@ -25,6 +31,98 @@ const FAILED = 'This video could not be made smaller on this computer. Convert i
 // The tallest picture for a video bitrate: low bitrates look better at a smaller size.
 const heightFor = (rate) => (rate >= 600_000 ? 720 : rate >= 300_000 ? 480 : 360);
 const even = (n) => Math.max(2, Math.round(n / 2) * 2);
+
+const PART = 90; // seconds; the same as PART in worker/index.js
+const PIECE = 80 * MB; // aim for pieces of this size, leaving room for uneven bitrates
+
+/**
+ * The video to upload, as pieces of at most 100 MB, made one at a time (so a 6 GB file never
+ * sits in memory). Yields { file, start, end, seconds }: the piece and where it sits in the
+ * whole video, in seconds. onProgress gets 0-100.
+ */
+export async function* videoPieces(file, { onProgress } = {}) {
+  if (file.size <= UPLOAD_LIMIT) {
+    onProgress?.(100);
+    yield { file, start: 0, end: 0, seconds: 0 };
+    return;
+  }
+  const mb = await import('mediabunny');
+  const input = new mb.Input({ source: new mb.BlobSource(file), formats: mb.ALL_FORMATS });
+  try {
+    const seconds = await input.computeDuration().catch(() => 0);
+    const picture = seconds > 0 ? await input.getPrimaryVideoTrack().catch(() => null) : null;
+    if (!picture) {
+      // Not a file the cutter reads: make the whole video fit instead.
+      yield { file: await compressVideo(file, { onProgress }), start: 0, end: 0, seconds: 0 };
+      return;
+    }
+    const perPart = (file.size / seconds) * PART; // bytes in 90 seconds, on average
+    let encode = perPart > 0.9 * UPLOAD_LIMIT;
+    // Re-encoded pieces are 6 minutes: about 72 MB at 720p.
+    let length = encode ? PART * 4 : PART * Math.max(1, Math.floor(PIECE / perPart));
+    const name = file.name.replace(/\.[^.]+$/, '');
+    let start = 0;
+    for (let i = 0; start < seconds - 0.5; ) {
+      // No piece shorter than half a second at the end: the last one takes it.
+      const end = seconds - (start + length) < 0.5 ? seconds : start + length;
+      const step = (p) => onProgress?.(Math.min(99, Math.round(((start + (end - start) * p) / seconds) * 100)));
+      let buffer = encode ? null : await copyPiece(mb, input, start, end).catch(() => null);
+      if (buffer && buffer.byteLength > UPLOAD_LIMIT) {
+        // A heavier stretch of video than average: halve the pieces from here on.
+        if (length > PART) {
+          length = Math.max(PART, Math.floor(length / 2 / PART) * PART);
+          continue;
+        }
+        buffer = null;
+      }
+      if (!buffer) buffer = await encodePiece(mb, input, picture, start, end, step);
+      step(1);
+      yield { file: new File([buffer], `${name}-${i}.mp4`, { type: 'video/mp4' }), start, end, seconds };
+      start = end;
+      i += 1;
+    }
+    onProgress?.(100);
+  } finally {
+    input.dispose?.();
+  }
+}
+
+// One stretch of the video, copied as it is (no re-encoding). The copy may begin a little
+// before `start` (at a key frame), but that part is hidden: time 0 of the piece is `start`.
+async function copyPiece(mb, input, start, end) {
+  const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new mb.BufferTarget() });
+  const conversion = await mb.Conversion.init({ input, output, tracks: 'primary', trim: { start, end }, showWarnings: false });
+  if (!conversion.isValid) return null;
+  await conversion.execute();
+  return output.target.buffer;
+}
+
+// One stretch of the video, re-encoded to at most 720p at 1.5 Mbps.
+async function encodePiece(mb, input, picture, start, end, onProgress) {
+  const sound = await input.getPrimaryAudioTrack().catch(() => null);
+  const short = Math.min(picture.displayWidth, picture.displayHeight) || 720;
+  const plan = {
+    pictureRate: MAX_RATE,
+    soundRate: sound ? 96_000 : 0,
+    side: even(Math.min(short, 720)),
+    landscape: picture.displayWidth >= picture.displayHeight,
+    fast: false,
+    trim: { start, end },
+  };
+  const fit = async (make) => {
+    const buffer = await make(plan.pictureRate);
+    if (buffer.byteLength > UPLOAD_LIMIT) throw new UploadError(FAILED);
+    return buffer;
+  };
+  const reasons = [];
+  const progress = (p) => onProgress?.(p / 100);
+  const buffer = await encodeWithWebCodecs(mb, input, !!sound, plan, fit, progress, reasons);
+  if (!buffer) {
+    console.error('Video piece could not be re-encoded', reasons);
+    throw new UploadError(FAILED);
+  }
+  return buffer;
+}
 
 /**
  * Returns a file of at most 100 MB to upload: `file` itself if it already fits, otherwise a
@@ -147,6 +245,7 @@ async function encodeWithWebCodecs(mb, input, hasSound, plan, fit, onProgress, r
               input,
               output,
               tracks: 'primary',
+              trim: plan.trim,
               video: { ...size, frameRate: plan.fast ? 30 : undefined, codec, quality: new mb.Quality({ bitrate: rate, bitrateMode: 'constant' }), hardwareAcceleration, forceTranscode: true },
               audio: audioCodec ? { codec: audioCodec, quality: new mb.Quality({ bitrate: plan.soundRate }), forceTranscode: true } : { discard: true },
               showWarnings: false,

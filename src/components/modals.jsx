@@ -274,7 +274,7 @@ export function CourseDrawer({ course }) {
               <span className="up__icon"><Icon name="upload" /></span>
               <b>{!shownThumb ? t('Add a thumbnail first') : t(editing && course.hasVideo ? 'Replace the video' : 'Choose a video')}</b>
               <small>{t('MP4, WebM or MOV')} · {t('up to {n} GB', { n: MAX_SOURCE_GB })}</small>
-              <small>{t('Big videos are made smaller automatically before upload.')}</small>
+              <small>{t('Big videos are uploaded in parts automatically.')}</small>
             </label>
           )}
           {videoError && <p className="up__err" role="alert">{t(videoError, { n: MAX_SOURCE_GB })}</p>}
@@ -305,7 +305,7 @@ export function CourseDrawer({ course }) {
       <footer className="dw__foot">
         {busy ? (
           <div className="upl-list">
-            {progress.compress !== null && <UploadBar label={t('Making the video smaller')} percent={progress.compress} />}
+            {progress.compress !== null && <UploadBar label={t('Preparing the video')} percent={progress.compress} />}
             {progress.compress !== null && progress.compress < 100 && <small>{t('Long videos can take a while. Keep this page open.')}</small>}
             {progress.thumb !== null && <UploadBar label={t('Uploading thumbnail')} percent={progress.thumb} />}
             {progress.video !== null && <UploadBar label={t('Uploading video')} percent={progress.video} />}

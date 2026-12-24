@@ -38,9 +38,9 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { compressVideo } from './compress.js';
+import { videoPieces } from './compress.js';
 import { auth, db, getHelperAuth } from './firebase.js';
-import { UploadError, uploadFile } from './cloudinary.js';
+import { UploadError, newMediaId, uploadFile } from './cloudinary.js';
 
 const now = serverTimestamp;
 const users = (id) => doc(db, 'users', id);
@@ -215,15 +215,37 @@ export async function saveCourse({ id, fields, thumbFile, videoFile, onProgress 
     video: id && videoFile ? (await getDoc(doc(db, 'courseVideos', id))).data()?.publicId : null,
     thumb: id && thumbFile ? (await getDoc(ref)).data()?.thumb : null,
   };
-  // Big videos are made to fit Cloudinary's 100 MB first, before anything is uploaded.
-  const video = videoFile && await compressVideo(videoFile, { onProgress: (p) => onProgress?.('compress', p) });
   if (thumbFile) {
     const up = await uploadFile(thumbFile, { kind: 'image', folder: 'thumbnails', onProgress: (p) => onProgress?.('thumb', p) });
     data.thumb = up.url;
   }
+  const video = !!videoFile;
   if (video) {
-    const up = await uploadFile(video, { kind: 'video', folder: 'videos', onProgress: (p) => onProgress?.('video', p) });
-    await setDoc(doc(db, 'courseVideos', ref.id), { url: up.url, publicId: up.publicId, type: 'upload' });
+    // Cloudinary takes files of up to 100 MB, so a bigger video goes up in pieces (cut without
+    // re-encoding, one at a time). The first piece has the video's own name and the others
+    // name_s1, name_s2 ..., so deleting by the name removes them all.
+    const name = newMediaId();
+    const pieces = [];
+    let duration = 0;
+    for await (const piece of videoPieces(videoFile, { onProgress: (p) => onProgress?.('compress', p) })) {
+      const share = (p) => (piece.seconds ? (piece.start + ((piece.end - piece.start) * p) / 100) / piece.seconds : p / 100);
+      const up = await uploadFile(piece.file, {
+        kind: 'video',
+        folder: 'videos',
+        publicId: pieces.length ? `${name}_s${pieces.length}` : name,
+        onProgress: (p) => onProgress?.('video', Math.min(99, Math.round(share(p) * 100))),
+      });
+      pieces.push({ publicId: up.publicId, start: piece.start, url: up.url });
+      duration = piece.start + (Number(up.duration) || 0);
+    }
+    onProgress?.('video', 100);
+    await setDoc(doc(db, 'courseVideos', ref.id), {
+      url: pieces[0].url,
+      publicId: pieces[0].publicId,
+      type: 'upload',
+      ...(duration > 0 && { duration }),
+      ...(pieces.length > 1 && { pieces: pieces.map(({ publicId, start }) => ({ publicId, start })) }),
+    });
     data.hasVideo = true;
     data.videoAt = Date.now(); // tells browsers that remember the old video's link to ask again
   }
@@ -292,16 +314,19 @@ export function makeAhead(id, part) {
 
 // Deletes a course and, for good, its files in Cloudinary: the video, its parts, every student's
 // copy and the picture, so the space comes back.
+// The files go first: if Cloudinary cannot remove them, the course stays, so the admin can try
+// again (deleting the course first would leave its files, and every student's copy, on
+// Cloudinary for good, with nothing pointing to them).
 export async function deleteCourse(id) {
   const [video, info] = await Promise.all([getDoc(doc(db, 'courseVideos', id)), getDoc(course(id))]);
-  await deleteDoc(doc(db, 'courseVideos', id));
-  await deleteDoc(course(id));
   try {
     await deleteMedia({ videos: [video.data()?.publicId], images: [info.data()?.thumb] });
   } catch (error) {
     console.error('delete files', error);
-    throw new UploadError('The course was deleted, but its files could not be removed from Cloudinary.');
+    throw new UploadError('The files of this course could not be removed from Cloudinary, so the course was not deleted. Try again.');
   }
+  await deleteDoc(doc(db, 'courseVideos', id));
+  await deleteDoc(course(id));
 }
 
 // Admin: deletes files from Cloudinary for good (only the site's own).

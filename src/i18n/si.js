@@ -4,7 +4,7 @@
 
 const si = {
   'Students lose this course. Its video and picture are deleted from Cloudinary for good.': 'සිසුන්ට මෙම පාඨමාලාව අහිමි වේ. එහි වීඩියෝව සහ පින්තූරය Cloudinary වෙතින් සදහටම මැකේ.',
-  'The course was deleted, but its files could not be removed from Cloudinary.': 'පාඨමාලාව මැකුවා, නමුත් එහි ගොනු Cloudinary වෙතින් ඉවත් කළ නොහැකි විය.',
+  'The files of this course could not be removed from Cloudinary, so the course was not deleted. Try again.': 'මෙම පාඨමාලාවේ ගොනු Cloudinary වෙතින් ඉවත් කළ නොහැකි වූ නිසා පාඨමාලාව මැකුවේ නැත. නැවත උත්සාහ කරන්න.',
   'Protecting the video': 'වීඩියෝව ආරක්ෂා කරමින්',
   // ---------- header, footer, shared ----------
   Home: 'මුල් පිටුව',
@@ -419,8 +419,8 @@ const si = {
   'Choose a video file.': 'වීඩියෝ ගොනුවක් තෝරන්න.',
   'Video is too big. The limit is {n} GB.': 'වීඩියෝව විශාල වැඩියි. උපරිමය GB {n}.',
   'up to {n} GB': 'GB {n} දක්වා',
-  'Big videos are made smaller automatically before upload.': 'විශාල වීඩියෝ උඩුගත කිරීමට පෙර ස්වයංක්‍රීයව කුඩා කෙරේ.',
-  'Making the video smaller': 'වීඩියෝව කුඩා කරමින්',
+  'Big videos are uploaded in parts automatically.': 'විශාල වීඩියෝ ස්වයංක්‍රීයව කොටස් වශයෙන් උඩුගත කෙරේ.',
+  'Preparing the video': 'වීඩියෝව සූදානම් කරමින්',
   'Long videos can take a while. Keep this page open.': 'දිගු වීඩියෝවලට ටික වේලාවක් ගත විය හැක. මෙම පිටුව විවෘතව තබන්න.',
   'This browser cannot make videos smaller. Use Chrome or Edge on a computer.': 'මෙම බ්‍රවුසරයට වීඩියෝ කුඩා කළ නොහැක. පරිගණකයක Chrome හෝ Edge භාවිතා කරන්න.',
   'This video could not be made smaller on this computer. Convert it to an MP4 under 100 MB (for example with HandBrake), then upload it.': 'මෙම පරිගණකයේදී මෙම වීඩියෝව කුඩා කළ නොහැකි විය. එය 100 MB ට අඩු MP4 එකක් බවට හරවා (උදා: HandBrake මගින්) upload කරන්න.',

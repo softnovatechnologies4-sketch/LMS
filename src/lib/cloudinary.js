@@ -31,7 +31,7 @@ export function checkFile(file, kind) {
  * Big files go in 6 MB parts, each tried again a few times, so a short break in the
  * internet does not lose the whole upload.
  */
-export async function uploadFile(file, { kind, folder, onProgress }) {
+export async function uploadFile(file, { kind, folder, publicId = newMediaId(), onProgress }) {
   // Slips can be photos or PDFs; 'auto' lets Cloudinary pick the right type.
   const resource = kind === 'video' ? 'video' : kind === 'slip' ? 'auto' : 'image';
   const parts = file.size > CHUNK ? Math.ceil(file.size / CHUNK) : 1;
@@ -41,7 +41,7 @@ export async function uploadFile(file, { kind, folder, onProgress }) {
     const start = i * CHUNK;
     const end = Math.min(start + CHUNK, file.size);
     const headers = parts > 1 ? { 'X-Unique-Upload-Id': id, 'Content-Range': `bytes ${start}-${end - 1}/${file.size}` } : {};
-    data = await sendPart(resource, parts > 1 ? file.slice(start, end) : file, file.name, folder, headers, (sent) =>
+    data = await sendPart(resource, parts > 1 ? file.slice(start, end) : file, file.name, folder, publicId, headers, (sent) =>
       onProgress?.(Math.min(100, Math.round(((start + sent) / file.size) * 100))));
   }
   return {
@@ -54,16 +54,22 @@ export async function uploadFile(file, { kind, folder, onProgress }) {
   };
 }
 
+// A new name for every upload. Cloudinary would otherwise name a file after itself and, with
+// the upload preset's "overwrite: false", hand back the OLD file when a new one has the same
+// name. All the same length, so no name is the start of another (deletes go by name prefix).
+export const newMediaId = () =>
+  `m${Date.now().toString(36).padStart(9, '0')}${Math.random().toString(36).slice(2, 8).padEnd(6, '0')}`;
+
 const CHUNK = 6 * 1024 * 1024;
 const TRIES = 6;
 const STALL = 45_000; // no bytes sent for this long: send the part again
 const FINISH = 5 * 60_000; // all sent, no answer for this long: send the part again
 
 // Sends one part, trying again after a short wait when the internet drops or Cloudinary is busy.
-async function sendPart(resource, blob, name, folder, headers, onSent) {
+async function sendPart(resource, blob, name, folder, publicId, headers, onSent) {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await post(resource, blob, name, folder, headers, onSent);
+      return await post(resource, blob, name, folder, publicId, headers, onSent);
     } catch (error) {
       if (!error.retry || attempt >= TRIES) throw error;
       await new Promise((done) => setTimeout(done, 2000 * attempt));
@@ -71,11 +77,12 @@ async function sendPart(resource, blob, name, folder, headers, onSent) {
   }
 }
 
-function post(resource, blob, name, folder, headers, onSent) {
+function post(resource, blob, name, folder, publicId, headers, onSent) {
   const body = new FormData();
   body.append('file', blob, name);
   body.append('upload_preset', preset);
   body.append('folder', `everything-practically/${folder}`);
+  body.append('public_id', publicId);
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `https://api.cloudinary.com/v1_1/${cloud}/${resource}/upload`);
