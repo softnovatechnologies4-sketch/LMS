@@ -50,8 +50,9 @@ function render(page, canonicalPath) {
 }
 
 for (const page of pages) writeFileSync(dist(page.file), render(page, page.path));
-// "/" opens the About page, so it says the same and points search engines there.
-writeFileSync(dist('index.html'), render(pages[0], pages[0].path));
+// "/" opens the Home page, so it says the same and points search engines there.
+const start = pages.find((p) => p.path === '/home');
+writeFileSync(dist('index.html'), render(start, start.path));
 
 writeFileSync(
   dist('sitemap.xml'),

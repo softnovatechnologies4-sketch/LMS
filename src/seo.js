@@ -40,7 +40,7 @@ export const pages = [
       'Our mission: to provide affordable, practical, and beginner-friendly online education that helps everyone develop valuable digital skills and financial knowledge.',
       'ප්‍රායෝගික කුසලතා ඉගෙන ගන්න. Fiverr ෆ්‍රීලාන්සිං සහ ට්‍රේඩිං පිළිබඳ ආරම්භකයින්ට ගැළපෙන වීඩියෝ පාඨමාලා.',
     ],
-    priority: '1.0',
+    priority: '0.9',
   },
   {
     path: '/home',
@@ -55,7 +55,7 @@ export const pages = [
       'Trading: understand market fundamentals, chart analysis, technical indicators, risk management, and trading strategies through step-by-step video lessons.',
       'Complete your course and receive a course completion certificate.',
     ],
-    priority: '0.9',
+    priority: '1.0',
   },
   {
     path: '/courses',

@@ -24,8 +24,8 @@ export default function App() {
   return (
     <Routes>
       <Route element={<SiteLayout />}>
-        {/* Change "/about" to "/home" to open the site on the Home page */}
-        <Route index element={<Navigate to="/about" replace />} />
+        {/* "/" opens the Home page. Change "/home" to "/about" to open the site on About instead */}
+        <Route index element={<Navigate to="/home" replace />} />
         <Route path="home" element={<Home />} />
         <Route path="about" element={<About />} />
         <Route path="courses" element={<Courses />} />
@@ -54,7 +54,7 @@ export default function App() {
         <Route path="settings" element={<Admin.Settings />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/about" replace />} />
+      <Route path="*" element={<Navigate to="/home" replace />} />
     </Routes>
   );
 }
