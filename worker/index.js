@@ -13,6 +13,10 @@
 //   POST /api/prepare {student, courses}  admin only: starts making a student's copies as soon
 //                                     as they get access, so they need not wait when they watch.
 //
+// The above is for older videos on Cloudinary. Newer videos live in Cloudflare R2 and each
+// student's copy is made in the admin's browser; see "videos in R2" below for those APIs
+// (/api/media, /api/source, /api/upload/*).
+//
 // Who may watch is decided by Firestore itself: the Worker reads with the visitor's own
 // Firebase sign-in, so firestore.rules apply exactly as in the browser.
 //
@@ -40,6 +44,13 @@ export default {
       if (pathname === '/api/prepare' && request.method === 'POST') return json(await prepare(request, env));
       if (pathname === '/api/delete-media' && request.method === 'POST') return json(await deleteMedia(request, env));
       if (pathname === '/api/diagnose' && request.method === 'GET') return json(await diagnose(request, env));
+      // Videos kept in Cloudflare R2 (see "videos in R2" below).
+      if (pathname === '/api/media' && (request.method === 'GET' || request.method === 'HEAD')) return await media(request, env);
+      if (pathname === '/api/source' && (request.method === 'GET' || request.method === 'HEAD')) return await source(request, env);
+      if (pathname === '/api/upload/start' && request.method === 'POST') return json(await uploadStart(request, env));
+      if (pathname === '/api/upload/part' && request.method === 'PUT') return json(await uploadPart(request, env));
+      if (pathname === '/api/upload/finish' && request.method === 'POST') return json(await uploadFinish(request, env));
+      if (pathname === '/api/upload/abort' && request.method === 'POST') return json(await uploadAbort(request, env));
       throw new HttpError(404, 'Not found');
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.message }, error.status);
@@ -52,20 +63,24 @@ export default {
 // ---------- the student's video link ----------
 
 async function videoLink(request, env) {
-  needSettings(env);
   const { token, uid } = signIn(request, env);
   const id = courseId(new URL(request.url).searchParams.get('course'));
   const me = await readDoc(env, token, `users/${uid}`);
   if (!me) throw new HttpError(403, 'No account');
   // Only readable by admins and students whose access list has this course (firestore.rules).
   const video = await readDoc(env, token, `courseVideos/${id}`);
+  if (video?.store === 'r2') return r2VideoLink(env, me, uid, id, video);
+  needSettings(env);
   if (!video?.publicId) throw new HttpError(404, 'No video');
   const query = new URL(request.url).searchParams;
   // Videos cut into parts play as one stream (HLS). "single=1" asks for the one-file copy, for
   // the rare browser that cannot play the stream.
   if (video.parts > 0 && query.get('single') !== '1') return partsLink(env, me, video, query.get('ahead'));
-  // A video uploaded in pieces plays only once it is cut into parts (Protect videos).
-  if (piecesOf(video).length > 1) {
+  // A video plays only once it is cut into parts (Protect videos, which the site runs right
+  // after an upload). A whole-video copy per student costs far more Cloudinary credits, so none
+  // is made for a video that is not cut yet.
+  // A video uploaded in pieces has no one file to copy, so it plays only as the stream.
+  if (!(video.parts > 0) || piecesOf(video).length > 1) {
     return { url: null, ready: false, ...(me.role === 'admin' ? { reason: 'This video is not cut into parts yet. Press Protect videos in Settings.' } : {}) };
   }
 
@@ -202,7 +217,9 @@ const finished = (response) =>
 // The signed link to one person's copy of a video.
 async function copyFor(env, person, video) {
   const type = video.type === 'authenticated' ? 'authenticated' : 'upload';
-  const transformation = watermark(person);
+  // At most 720p (1280 on the long side), like the parts: Cloudinary charges half as much per
+  // second for it as for 1080p. The mark is placed in shares of the picture, so it is unchanged.
+  const transformation = `c_limit,w_1280,h_1280/${watermark(person)}`;
   const url = await signedLink(env, type, `${transformation}/${video.publicId}.mp4`);
   return { url, type, transformation };
 }
@@ -224,7 +241,8 @@ async function prepare(request, env) {
   const results = await Promise.all(
     ids.map(async (id) => {
       const video = await readDoc(env, token, `courseVideos/${id}`).catch(() => null);
-      if (!video?.publicId) return { course: id, started: false };
+      // Copies of videos in R2 are made in the admin's browser (Admin -> Video copies).
+      if (!video?.publicId || video.store === 'r2') return { course: id, started: false };
       if (video.parts > 0) {
         // The first part, so the video starts at once; the rest are made while it plays.
         try {
@@ -234,14 +252,8 @@ async function prepare(request, env) {
           return { course: id, started: false, error: error.message };
         }
       }
-      const { type, transformation } = await copyFor(env, student, video);
-      try {
-        await cloudinaryApi(env, 'explicit', { public_id: video.publicId, type, eager: `${transformation}/mp4`, eager_async: 'true' });
-        return { course: id, started: true };
-      } catch (error) {
-        console.error('prepare failed', id, error.message);
-        return { course: id, started: false, error: error.message };
-      }
+      // Not cut into parts yet: nothing is made (a whole-video copy costs too many credits).
+      return { course: id, started: false, error: 'not cut into parts yet' };
     }),
   );
   return { results };
@@ -378,13 +390,15 @@ async function protectVideo(request, env) {
 }
 
 async function cutVideo(request, env) {
-  needSettings(env);
   const { token, uid } = signIn(request, env);
   const body = await request.json().catch(() => ({}));
   const id = courseId(body.course);
   const me = await readDoc(env, token, `users/${uid}`);
   if (me?.role !== 'admin') throw new HttpError(403, 'Admins only');
   const video = await readDoc(env, token, `courseVideos/${id}`);
+  // A video in R2 is private from the start: there is nothing to do.
+  if (video?.store === 'r2') return { protected: true, changed: false, done: true };
+  needSettings(env);
   if (!video?.publicId) throw new HttpError(404, 'No video');
   // A video over 100 MB was uploaded in pieces, each starting at a multiple of 90 seconds.
   const pieces = piecesOf(video);
@@ -458,13 +472,16 @@ function imageName(env, url) {
 }
 
 async function deleteMedia(request, env) {
-  needSettings(env);
   const { token, uid } = signIn(request, env);
   const me = await readDoc(env, token, `users/${uid}`);
   if (me?.role !== 'admin') throw new HttpError(403, 'Admins only');
   const body = await request.json().catch(() => ({}));
+  // Files in R2 first: whole courses, single files (a replaced video) and students' copies.
+  let deleted = await deleteFromR2(env, body);
   const videos = (Array.isArray(body.videos) ? body.videos : []).filter(ownName).slice(0, 10);
   const images = (Array.isArray(body.images) ? body.images : []).map((url) => imageName(env, url)).filter(Boolean).slice(0, 10);
+  if (!videos.length && !images.length) return { deleted };
+  needSettings(env);
   const basic = `Basic ${btoa(`${env.CLOUDINARY_API_KEY}:${env.CLOUDINARY_API_SECRET}`)}`;
   // Deleting a file also deletes everything Cloudinary made from it: every student's
   // watermarked copy. Cloudinary deletes at most 1000 files per call ("partial"), so it is
@@ -480,7 +497,6 @@ async function deleteMedia(request, env) {
     }
     throw new Error('Cloudinary delete: too many files, try again');
   };
-  let deleted = 0;
   for (const name of videos) {
     // The video itself, its parts (name_p0, name_p1 ...) and its pieces (name_s1 ...), public or
     // private. Not a bare "name" prefix: that would also take "name0", another course's video.
@@ -491,6 +507,207 @@ async function deleteMedia(request, env) {
   }
   if (images.length) deleted += await remove(`image/upload?${images.map((name) => `public_ids[]=${encodeURIComponent(name)}`).join('&')}`);
   return { deleted };
+}
+
+// ---------- videos in R2 ----------
+//
+// Newer videos live in Cloudflare R2 (the VIDEOS bucket in wrangler.jsonc), not on Cloudinary:
+//   originals/<course>/<media>             the video as the admin uploaded it (private)
+//   copies/<course>/<student>/<media>.mp4  one student's copy, details burned in
+// The copies are made in the admin's browser (src/lib/copies.js) and uploaded here. A student
+// gets only a link to their own copy; the admin watches the original. <media> changes when the
+// video is replaced, so an old copy is never shown for a new video.
+// Links to a file are signed and last 6 hours, so the <video> element needs no sign-in header.
+
+const LINK_HOURS = 6;
+const UPLOAD_PART = 10 * 1024 * 1024; // the same as PART in src/lib/r2upload.js
+const ORIGINAL_KEY = /^originals\/[A-Za-z0-9_-]{1,64}\/[a-z0-9]{16}$/;
+const COPY_KEY = /^copies\/[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9_-]{1,64}\/[a-z0-9]{16}\.mp4$/;
+const newMedia = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+function bucket(env) {
+  if (!env.VIDEOS) throw new HttpError(503, 'Video storage is not set up yet. Missing: the VIDEOS R2 bucket in wrangler.jsonc');
+  return env.VIDEOS;
+}
+
+// The secret the links are signed with: MEDIA_SECRET, or else the Cloudinary secret, which the
+// Worker already has (either one is known only to the Worker).
+function linkSecret(env) {
+  const secret = env.MEDIA_SECRET || env.CLOUDINARY_API_SECRET;
+  if (!secret) throw new HttpError(503, 'Video protection is not set up yet. Missing: MEDIA_SECRET');
+  return secret;
+}
+
+async function hmac(secret, text) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text));
+  return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function mediaLink(env, key) {
+  const expires = Math.floor(Date.now() / 1000) + LINK_HOURS * 3600;
+  const signature = await hmac(linkSecret(env), `${key}\n${expires}`);
+  return { url: `/api/media?k=${encodeURIComponent(key)}&e=${expires}&s=${signature}`, expires: expires * 1000 };
+}
+
+async function r2VideoLink(env, me, uid, id, video) {
+  if (!ORIGINAL_KEY.test(String(video.key))) throw new HttpError(404, 'No video');
+  // The admin watches the original, so they need no copy of their own.
+  if (me.role === 'admin') return { ready: true, ...(await mediaLink(env, video.key)) };
+  const key = `copies/${id}/${uid}/${video.media}.mp4`;
+  if (!(await bucket(env).head(key))) return { url: null, ready: false, waiting: true };
+  return { ready: true, ...(await mediaLink(env, key)) };
+}
+
+// GET /api/media?k=&e=&s=  a file from R2 through a signed link, with seeking (Range).
+async function media(request, env) {
+  const query = new URL(request.url).searchParams;
+  const key = query.get('k') ?? '';
+  const expires = Number(query.get('e'));
+  if (!(ORIGINAL_KEY.test(key) || COPY_KEY.test(key)) || !(expires * 1000 > Date.now())) throw new HttpError(403, 'Link expired');
+  const expected = new TextEncoder().encode(await hmac(linkSecret(env), `${key}\n${expires}`));
+  const given = new TextEncoder().encode(query.get('s') ?? '');
+  if (given.byteLength !== expected.byteLength || !crypto.subtle.timingSafeEqual(given, expected)) throw new HttpError(403, 'Bad link');
+  return serveFile(request, bucket(env), key, `private, max-age=${LINK_HOURS * 3600}`);
+}
+
+// GET /api/source?course=  admin: the original, read by the browser that makes the copies.
+async function source(request, env) {
+  const { video } = await adminVideo(request, env, new URL(request.url).searchParams.get('course'));
+  return serveFile(request, bucket(env), video.key, 'no-store');
+}
+
+async function adminVideo(request, env, course) {
+  const { token } = await mustBeAdmin(request, env);
+  const id = courseId(course);
+  const video = await readDoc(env, token, `courseVideos/${id}`);
+  if (video?.store !== 'r2' || !ORIGINAL_KEY.test(String(video.key))) throw new HttpError(404, 'No video in R2');
+  return { id, video, token };
+}
+
+async function mustBeAdmin(request, env) {
+  const { token, uid } = signIn(request, env);
+  const me = await readDoc(env, token, `users/${uid}`);
+  if (me?.role !== 'admin') throw new HttpError(403, 'Admins only');
+  return { token, uid };
+}
+
+// One R2 file as a response, the whole of it or the asked-for part (Range: bytes=...).
+async function serveFile(request, files, key, cacheControl) {
+  const head = request.method === 'HEAD';
+  const asked = request.headers.get('range');
+  let object;
+  try {
+    object = head ? await files.head(key) : await files.get(key, asked ? { range: request.headers } : {});
+  } catch {
+    return new Response(null, { status: 416, headers: { 'content-range': 'bytes */*' } });
+  }
+  if (!object) throw new HttpError(404, 'No video');
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set('etag', object.httpEtag);
+  headers.set('accept-ranges', 'bytes');
+  headers.set('cache-control', cacheControl);
+  if (!headers.has('content-type')) headers.set('content-type', 'video/mp4');
+  const size = object.size;
+  const range = !head && asked ? object.range : null;
+  if (range) {
+    const offset = 'suffix' in range ? size - range.suffix : (range.offset ?? 0);
+    const length = 'suffix' in range ? range.suffix : (range.length ?? size - offset);
+    headers.set('content-range', `bytes ${offset}-${offset + length - 1}/${size}`);
+    headers.set('content-length', String(length));
+    return new Response(object.body, { status: 206, headers });
+  }
+  headers.set('content-length', String(size));
+  return new Response(head ? null : object.body, { status: 200, headers });
+}
+
+// POST /api/upload/start {course, kind: 'original' | 'copy', student, type}
+// Admin: begins an upload in parts. The name is chosen here, never by the browser.
+async function uploadStart(request, env) {
+  const body = await request.json().catch(() => ({}));
+  const files = bucket(env);
+  if (body.kind === 'original') {
+    await mustBeAdmin(request, env);
+    const media = newMedia();
+    const key = `originals/${courseId(body.course)}/${media}`;
+    const type = /^video\/[\w.+-]{1,40}$/.test(String(body.type)) ? body.type : 'video/mp4';
+    const upload = await files.createMultipartUpload(key, { httpMetadata: { contentType: type } });
+    return { key, upload: upload.uploadId, media, part: UPLOAD_PART };
+  }
+  if (body.kind === 'copy') {
+    const { id, video } = await adminVideo(request, env, body.course);
+    const student = courseId(body.student);
+    // The copy is for the video as it is now; one for a replaced video is refused.
+    if (body.media !== video.media) throw new HttpError(409, 'The video was replaced. Make the copy again.');
+    const key = `copies/${id}/${student}/${video.media}.mp4`;
+    const upload = await files.createMultipartUpload(key, { httpMetadata: { contentType: 'video/mp4' } });
+    return { key, upload: upload.uploadId, media: video.media, part: UPLOAD_PART };
+  }
+  throw new HttpError(400, 'Bad upload');
+}
+
+function uploadTarget(env, key, upload) {
+  if (!(ORIGINAL_KEY.test(String(key)) || COPY_KEY.test(String(key))) || typeof upload !== 'string' || !upload) throw new HttpError(400, 'Bad upload');
+  return bucket(env).resumeMultipartUpload(key, upload);
+}
+
+// PUT /api/upload/part?key=&upload=&n=  (body: the part's bytes)
+async function uploadPart(request, env) {
+  await mustBeAdmin(request, env);
+  const query = new URL(request.url).searchParams;
+  const n = Number(query.get('n'));
+  if (!Number.isInteger(n) || n < 1 || n > 10000) throw new HttpError(400, 'Bad part');
+  if (!request.body) throw new HttpError(400, 'Empty part');
+  const part = await uploadTarget(env, query.get('key'), query.get('upload')).uploadPart(n, request.body);
+  return { n: part.partNumber, etag: part.etag };
+}
+
+// POST /api/upload/finish {key, upload, parts: [{n, etag}]}
+async function uploadFinish(request, env) {
+  await mustBeAdmin(request, env);
+  const body = await request.json().catch(() => ({}));
+  const parts = (Array.isArray(body.parts) ? body.parts : []).map((p) => ({ partNumber: Number(p.n), etag: String(p.etag) }));
+  if (!parts.length) throw new HttpError(400, 'No parts');
+  const object = await uploadTarget(env, body.key, body.upload).complete(parts.sort((a, b) => a.partNumber - b.partNumber));
+  return { key: object.key, size: object.size };
+}
+
+// POST /api/upload/abort {key, upload}
+async function uploadAbort(request, env) {
+  await mustBeAdmin(request, env);
+  const body = await request.json().catch(() => ({}));
+  await uploadTarget(env, body.key, body.upload).abort().catch(() => {});
+  return { aborted: true };
+}
+
+// Part of /api/delete-media. body.r2Courses: [course] (everything of those courses),
+// body.r2Keys: [original key] (a replaced video), body.r2Copies: [{course, student}] (one
+// student's copies; without student: every student's copies of the course).
+async function deleteFromR2(env, body) {
+  const list = (value) => (Array.isArray(value) ? value : []).slice(0, 50);
+  const prefixes = [];
+  for (const id of list(body.r2Courses)) prefixes.push(`originals/${courseId(id)}/`, `copies/${courseId(id)}/`);
+  for (const copy of list(body.r2Copies)) prefixes.push(`copies/${courseId(copy?.course)}/${copy?.student ? `${courseId(copy.student)}/` : ''}`);
+  const keys = list(body.r2Keys).filter((key) => ORIGINAL_KEY.test(String(key)));
+  if (!prefixes.length && !keys.length) return 0;
+  const files = bucket(env);
+  let deleted = 0;
+  if (keys.length) {
+    await files.delete(keys);
+    deleted += keys.length;
+  }
+  for (const prefix of prefixes) {
+    // A trailing "/" in every prefix, so course "abc" never takes course "abcd".
+    for (let cursor, round = 0; round < 20; round += 1) {
+      const page = await files.list({ prefix, cursor, limit: 1000 });
+      if (page.objects.length) await files.delete(page.objects.map((o) => o.key));
+      deleted += page.objects.length;
+      if (!page.truncated) break;
+      cursor = page.cursor;
+    }
+  }
+  return deleted;
 }
 
 // ---------- helpers ----------

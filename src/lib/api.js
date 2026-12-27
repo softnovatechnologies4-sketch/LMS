@@ -5,8 +5,11 @@
 //                       progress {courseId: 0-100}, position {courseId: seconds}, createdAt
 //   courses/{id}        title, titleSi, description, descriptionSi, category, duration,
 //                       image (file in public/img) or thumb (Cloudinary link), hasVideo, videoAt, enrolled, createdAt
-//   courseVideos/{id}   url, publicId, type ('upload', or 'authenticated' once protected). Kept apart so
-//                       only students with access can read it. Students watch through /api/video (worker/).
+//   courseVideos/{id}   Kept apart so only students with access can read it. Students watch through
+//                       /api/video (worker/). Newer videos (in Cloudflare R2): store 'r2', key, media, name, size.
+//                       Older ones (Cloudinary): url, publicId, type ('upload', or 'authenticated' once protected).
+//   videoCopies/{course}_{student}  admin only: a student's copy of an R2 video is made:
+//                       courseId, studentId, media (which upload of the video), details (burned in), size, createdAt
 //   requests/{id}       studentId, courseId, courseTitle, name, address, email, nic, status, createdAt
 //   payments/{id}       studentId, studentName, courseId, courseTitle, slip {url,name,type}, amount, reference, status, createdAt
 //   events/{id}         type, studentId, studentName, courseId, courseTitle, createdAt
@@ -27,6 +30,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   increment,
   limit,
   onSnapshot,
@@ -38,9 +42,9 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { videoPieces } from './compress.js';
 import { auth, db, getHelperAuth } from './firebase.js';
-import { UploadError, newMediaId, uploadFile } from './cloudinary.js';
+import { UploadError, uploadFile } from './cloudinary.js';
+import { uploadOriginal } from './r2upload.js';
 
 const now = serverTimestamp;
 const users = (id) => doc(db, 'users', id);
@@ -149,6 +153,12 @@ export async function setAccess(student, ids, courses) {
   removed.forEach((id) => batch.update(course(id), { enrolled: increment(-1) }));
   await batch.commit();
   prepareCopies(student.id, added);
+  // Their copies of the courses taken away are deleted from R2 (in the background).
+  if (removed.length) {
+    deleteMedia({ r2Copies: removed.map((id) => ({ course: id, student: student.id })) })
+      .then(() => Promise.all(removed.map((id) => deleteDoc(doc(db, 'videoCopies', `${id}_${student.id}`)))))
+      .catch((error) => console.error('delete copies', error));
+  }
 }
 
 // Student: ask for a course. The address and NIC are also saved on their profile.
@@ -210,61 +220,49 @@ function prepareCopies(studentId, courseIds) {
 export async function saveCourse({ id, fields, thumbFile, videoFile, onProgress }) {
   const ref = id ? course(id) : newDoc('courses');
   const data = { ...fields };
-  // When a file is replaced, the old one is deleted from Cloudinary after the new one is saved.
-  const old = {
-    video: id && videoFile ? (await getDoc(doc(db, 'courseVideos', id))).data()?.publicId : null,
-    thumb: id && thumbFile ? (await getDoc(ref)).data()?.thumb : null,
-  };
+  // When a file is replaced, the old one is deleted after the new one is saved.
+  const oldVideo = id && videoFile ? (await getDoc(doc(db, 'courseVideos', id))).data() : null;
+  const oldThumb = id && thumbFile ? (await getDoc(ref)).data()?.thumb : null;
   if (thumbFile) {
     const up = await uploadFile(thumbFile, { kind: 'image', folder: 'thumbnails', onProgress: (p) => onProgress?.('thumb', p) });
     data.thumb = up.url;
   }
-  const video = !!videoFile;
-  if (video) {
-    // Cloudinary takes files of up to 100 MB, so a bigger video goes up in pieces (cut without
-    // re-encoding, one at a time). The first piece has the video's own name and the others
-    // name_s1, name_s2 ..., so deleting by the name removes them all.
-    const name = newMediaId();
-    const pieces = [];
-    let duration = 0;
-    for await (const piece of videoPieces(videoFile, { onProgress: (p) => onProgress?.('compress', p) })) {
-      const share = (p) => (piece.seconds ? (piece.start + ((piece.end - piece.start) * p) / 100) / piece.seconds : p / 100);
-      const up = await uploadFile(piece.file, {
-        kind: 'video',
-        folder: 'videos',
-        publicId: pieces.length ? `${name}_s${pieces.length}` : name,
-        onProgress: (p) => onProgress?.('video', Math.min(99, Math.round(share(p) * 100))),
-      });
-      pieces.push({ publicId: up.publicId, start: piece.start, url: up.url });
-      duration = piece.start + (Number(up.duration) || 0);
-    }
-    onProgress?.('video', 100);
-    await setDoc(doc(db, 'courseVideos', ref.id), {
-      url: pieces[0].url,
-      publicId: pieces[0].publicId,
-      type: 'upload',
-      ...(duration > 0 && { duration }),
-      ...(pieces.length > 1 && { pieces: pieces.map(({ publicId, start }) => ({ publicId, start })) }),
-    });
+  if (videoFile) {
+    // The video goes to Cloudflare R2 as it is, any size, private. Students get their own copy
+    // with their details burned in, made in the admin's browser (Admin -> Video copies).
+    const up = await uploadOriginal(videoFile, ref.id, { onProgress: (p) => onProgress?.('video', p) });
+    // The old video's student copies go first, so none is left for the new video by mistake.
+    if (oldVideo) await removeVideo(ref.id, oldVideo).catch((error) => console.error('delete old video', error));
+    await setDoc(doc(db, 'courseVideos', ref.id), { store: 'r2', key: up.key, media: up.media, name: videoFile.name, size: up.size });
     data.hasVideo = true;
     data.videoAt = Date.now(); // tells browsers that remember the old video's link to ask again
   }
   if (id) await updateDoc(ref, data);
   else await setDoc(ref, { ...data, hasVideo: !!videoFile, enrolled: 0, createdAt: now() });
-  if (old.video || old.thumb) {
-    deleteMedia({ videos: [old.video], images: [old.thumb] }).catch((error) => console.error('delete old files', error));
-  }
-  // Make the new video private, so it can only be watched with the student's details burned in.
-  if (video) {
-    try {
-      await protectVideo(ref.id, (p) => onProgress?.('protect', p));
-    } catch (error) {
-      console.error('protect', error);
-      throw new UploadError('The course was saved, but its video is not protected yet. Go to Settings and press Protect videos.');
-    }
-  }
+  if (oldThumb) deleteMedia({ images: [oldThumb] }).catch((error) => console.error('delete old picture', error));
   return ref.id;
 }
+
+// The files of a course's video that is replaced: the old file and every student's copy.
+async function removeVideo(courseId, video) {
+  if (video.store === 'r2') await deleteMedia({ r2Keys: [video.key], r2Copies: [{ course: courseId }] });
+  else if (video.publicId) await deleteMedia({ videos: [video.publicId] });
+  await deleteCopyRecords(courseId);
+}
+
+// The records of a course's copies (admin only), so the Video copies page lists them again.
+async function deleteCopyRecords(courseId) {
+  const snap = await getDocs(query(collection(db, 'videoCopies'), where('courseId', '==', courseId)));
+  for (let i = 0; i < snap.docs.length; i += 400) {
+    const batch = writeBatch(db);
+    snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+  }
+}
+
+// Admin: a student's copy is made and in R2 (lib/copies.js).
+export const saveCopy = (job, { size }) =>
+  setDoc(doc(db, 'videoCopies', job.id), { courseId: job.course, studentId: job.student, media: job.media, details: job.details, size, createdAt: now() });
 
 // Asks the site's Worker (worker/index.js) with the signed-in user's Firebase token.
 async function workerApi(path, options = {}) {
@@ -320,19 +318,21 @@ export function makeAhead(id, part) {
 export async function deleteCourse(id) {
   const [video, info] = await Promise.all([getDoc(doc(db, 'courseVideos', id)), getDoc(course(id))]);
   try {
-    await deleteMedia({ videos: [video.data()?.publicId], images: [info.data()?.thumb] });
+    // Everything of the course in R2 (the video and every student's copy), plus older files on Cloudinary.
+    await deleteMedia({ r2Courses: [id], videos: [video.data()?.publicId], images: [info.data()?.thumb] });
   } catch (error) {
     console.error('delete files', error);
-    throw new UploadError('The files of this course could not be removed from Cloudinary, so the course was not deleted. Try again.');
+    throw new UploadError('The files of this course could not be removed, so the course was not deleted. Try again.');
   }
+  await deleteCopyRecords(id);
   await deleteDoc(doc(db, 'courseVideos', id));
   await deleteDoc(course(id));
 }
 
-// Admin: deletes files from Cloudinary for good (only the site's own).
-function deleteMedia({ videos = [], images = [] }) {
-  const body = { videos: videos.filter(Boolean), images: images.filter(Boolean) };
-  if (!body.videos.length && !body.images.length) return Promise.resolve({ deleted: 0 });
+// Admin: deletes files from Cloudinary and R2 for good (only the site's own).
+function deleteMedia({ videos = [], images = [], r2Courses = [], r2Keys = [], r2Copies = [] }) {
+  const body = { videos: videos.filter(Boolean), images: images.filter(Boolean), r2Courses, r2Keys: r2Keys.filter(Boolean), r2Copies };
+  if (!Object.values(body).some((list) => list.length)) return Promise.resolve({ deleted: 0 });
   return workerApi('/api/delete-media', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 }
 

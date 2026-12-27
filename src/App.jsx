@@ -48,6 +48,7 @@ export default function App() {
         <Route path="courses" element={<Admin.AdminCourses />} />
         <Route path="categories" element={<Admin.Categories />} />
         <Route path="students" element={<Admin.Students />} />
+        <Route path="copies" element={<Admin.VideoCopies />} />
         <Route path="analytics" element={<Admin.Analytics />} />
         <Route path="messages" element={<Admin.Messages />} />
         <Route path="settings" element={<Admin.Settings />} />

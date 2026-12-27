@@ -852,3 +852,75 @@ dialog::backdrop {
   box-shadow: 0 8px 30px #0005;
   z-index: 9;
 }
+
+/* Admin -> Video copies */
+.vcp__intro {
+  margin: 0 0 calc(12 * var(--v));
+  color: #4a7d74;
+  font-size: calc(13.5 * var(--v));
+  line-height: 1.55;
+}
+.sub .upl + .vcp__stats,
+.vcp__intro + .upl {
+  margin-top: calc(12 * var(--v));
+}
+.vcp__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(140 * var(--v)), 1fr));
+  gap: calc(10 * var(--v));
+  margin-block: calc(12 * var(--v));
+}
+.vcp__stats span {
+  padding: calc(12 * var(--v)) calc(14 * var(--v));
+  border: 1px solid #e8f8ed;
+  border-radius: 12px;
+}
+.vcp__stats b {
+  display: block;
+  font-size: calc(20 * var(--v));
+}
+.vcp__stats small {
+  color: #4a7d74;
+  font-size: calc(12 * var(--v));
+}
+.vcp__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vcp__list li {
+  display: flex;
+  align-items: center;
+  gap: calc(14 * var(--v));
+  padding-block: calc(10 * var(--v));
+  border-top: 1px solid #e8f8ed;
+  font-size: calc(13.5 * var(--v));
+}
+.vcp__list b {
+  display: block;
+  font-weight: 600;
+}
+.vcp__list small {
+  color: #4a7d74;
+  font-size: calc(12 * var(--v));
+}
+.vcp__list li > small:last-child {
+  margin-left: auto;
+  max-width: 50%;
+  text-align: right;
+}
+.vcp__list .vcp__bad {
+  color: #c0392b;
+}
+:where([data-theme='dark']) .vcp__intro,
+:where([data-theme='dark']) .vcp__stats small,
+:where([data-theme='dark']) .vcp__list small {
+  color: #a3c2bc;
+}
+:where([data-theme='dark']) .vcp__stats span,
+:where([data-theme='dark']) .vcp__list li {
+  border-color: #24422d;
+}
+:where([data-theme='dark']) .vcp__list .vcp__bad {
+  color: #ff8a7a;
+}

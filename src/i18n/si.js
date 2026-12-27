@@ -3,8 +3,27 @@
 // {name}-style slots are filled in by the code and must stay in the Sinhala text.
 
 const si = {
-  'Students lose this course. Its video and picture are deleted from Cloudinary for good.': 'සිසුන්ට මෙම පාඨමාලාව අහිමි වේ. එහි වීඩියෝව සහ පින්තූරය Cloudinary වෙතින් සදහටම මැකේ.',
-  'The files of this course could not be removed from Cloudinary, so the course was not deleted. Try again.': 'මෙම පාඨමාලාවේ ගොනු Cloudinary වෙතින් ඉවත් කළ නොහැකි වූ නිසා පාඨමාලාව මැකුවේ නැත. නැවත උත්සාහ කරන්න.',
+  'Students lose this course. Its video, every student\'s copy and the picture are deleted for good.': 'සිසුන්ට මෙම පාඨමාලාව අහිමි වේ. එහි වීඩියෝව, සියලු සිසුන්ගේ පිටපත් සහ පින්තූරය සදහටම මැකේ.',
+  'The files of this course could not be removed, so the course was not deleted. Try again.': 'මෙම පාඨමාලාවේ ගොනු ඉවත් කළ නොහැකි වූ නිසා පාඨමාලාව මැකුවේ නැත. නැවත උත්සාහ කරන්න.',
+  // ---------- video copies (R2) ----------
+  'Video copies': 'වීඩියෝ පිටපත්',
+  'Make copies': 'පිටපත් සාදන්න',
+  Pause: 'නවතන්න',
+  'Try again': 'නැවත උත්සාහ කරන්න',
+  'Making a copy': 'පිටපතක් සාදමින්',
+  '{name}: {course}': '{name}: {course}',
+  'To make': 'සෑදීමට ඇති',
+  Made: 'සාදා ඇති',
+  'Storage used (10 GB free)': 'භාවිත ඉඩ (GB 10 නොමිලේ)',
+  'Every student has their copies.': 'සියලු සිසුන්ට ඔවුන්ගේ පිටපත් ඇත.',
+  'When a student gets a course, their copy shows up here and is made by itself.': 'සිසුවෙකුට පාඨමාලාවක් ලැබුණු විට, ඔවුන්ගේ පිටපත මෙහි පෙන්වා ඉබේම සෑදේ.',
+  Failed: 'අසාර්ථකයි',
+  'New details: made again': 'නව විස්තර: නැවත සාදයි',
+  Waiting: 'රැඳී සිටී',
+  Paused: 'නවතා ඇත',
+  'and {n} more': 'තවත් {n}',
+  'Each student gets their own copy of a video, with their name, phone, email and address burned into the picture. Copies are made on this computer while the admin panel is open, one at a time. Keep this tab open until they are done.': 'සෑම සිසුවෙකුටම ඔවුන්ගේ නම, දුරකථන අංකය, ඊමේල් සහ ලිපිනය රූපයට ඇතුළත් කළ වීඩියෝවේ වෙනම පිටපතක් ලැබේ. පරිපාලක පැනලය විවෘතව ඇති විට පිටපත් මෙම පරිගණකයේ එකින් එක සෑදේ. ඒවා අවසන් වන තුරු මෙම ටැබය විවෘතව තබන්න.',
+  'Your own copy of this video is being prepared. Please check back a little later.': 'මෙම වීඩියෝවේ ඔබේම පිටපත සූදානම් කරමින් පවතී. කරුණාකර ටික වේලාවකින් නැවත බලන්න.',
   'Protecting the video': 'වීඩියෝව ආරක්ෂා කරමින්',
   // ---------- header, footer, shared ----------
   Home: 'මුල් පිටුව',

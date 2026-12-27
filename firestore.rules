@@ -76,6 +76,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Which students' copies of the videos (in R2) are made. Only the admin uses it.
+    match /videoCopies/{id} {
+      allow read, write: if isAdmin();
+    }
+
     // Course requests: name, address, email and NIC for one course.
     match /requests/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.studentId == request.auth.uid);

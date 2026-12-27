@@ -10,7 +10,7 @@ const preset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
 
 export const MAX_IMAGE_MB = 10;
 export const MAX_VIDEO_MB = 100; // what Cloudinary takes
-export const MAX_SOURCE_GB = 6; // what the admin may pick (it is compressed first)
+export const MAX_SOURCE_GB = 6; // what the admin may pick (videos go to R2 as they are, in parts)
 
 export class UploadError extends Error {}
 

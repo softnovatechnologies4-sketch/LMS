@@ -8,6 +8,7 @@ import { PayStatus, SlipModal, SlipThumb } from '../../components/payments.jsx';
 import { categoryImage, courseImage, starterCategories } from '../../data/courses.js';
 import { checkFile, MAX_IMAGE_MB } from '../../lib/cloudinary.js';
 import { dateOf } from '../../lib/api.js';
+import { startCopies, stopCopies, useCopies } from '../../lib/copies.js';
 import { useApp } from '../../context/AppContext.jsx';
 import { useLang } from '../../i18n/LangContext.jsx';
 import AnalyticsChart from './AnalyticsChart.jsx';
@@ -22,7 +23,7 @@ export function AdminCourses() {
     openModal(
       <ConfirmModal
         title={t('Delete "{title}"?', { title: t(c.title) })}
-        text={t('Students lose this course. Its video and picture are deleted from Cloudinary for good.')}
+        text={t('Students lose this course. Its video, every student\'s copy and the picture are deleted for good.')}
         action={t('Delete course')}
         onConfirm={() => deleteCourse(c)}
       />,
@@ -368,6 +369,62 @@ export function Categories() {
               </li>
             );
           })}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+// Students' own copies of the videos (in R2), with their details burned in. They are made in
+// this browser, one at a time, while the admin panel is open (lib/copies.js).
+export function VideoCopies() {
+  const { t } = useLang();
+  const { copyJobs, videoCopies, courseVideos } = useApp();
+  const copies = useCopies();
+  const running = !!copies.current;
+  const failed = copyJobs.filter((j) => copies.failed[j.id]);
+  const waiting = copyJobs.filter((j) => !copies.failed[j.id] && j.id !== copies.current?.id);
+  const used = videoCopies.reduce((sum, c) => sum + (Number(c.size) || 0), 0) + courseVideos.reduce((sum, v) => sum + (Number(v.size) || 0), 0);
+  const gb = (bytes) => (bytes / 1024 ** 3).toFixed(bytes < 1024 ** 3 ? 2 : 1);
+  const action = running || (copies.auto && waiting.length)
+    ? <button className="btn alt" onClick={stopCopies}>{t('Pause')}</button>
+    : <button className="btn" disabled={!copyJobs.length} onClick={startCopies}>{t(failed.length ? 'Try again' : 'Make copies')}</button>;
+  const line = (j, note) => (
+    <li key={j.id}>
+      <span className="ic"><Icon name="user" /></span>
+      <span><b>{j.studentName}</b><small>{t(j.courseTitle)}</small></span>
+      <small className={note.bad ? 'vcp__bad' : undefined}>{note.text}</small>
+    </li>
+  );
+  return (
+    <Panel title={t('Video copies')} action={action}>
+      <p className="vcp__intro">
+        {t('Each student gets their own copy of a video, with their name, phone, email and address burned into the picture. Copies are made on this computer while the admin panel is open, one at a time. Keep this tab open until they are done.')}
+      </p>
+      {running && (
+        <div className="upl" role="progressbar" aria-label={t('Making a copy')} aria-valuenow={copies.current.percent} aria-valuemin={0} aria-valuemax={100}>
+          <span>{t('{name}: {course}', { name: copies.current.studentName, course: t(copies.current.courseTitle) })}</span><b>{copies.current.percent}%</b>
+          <i><i style={{ width: `${copies.current.percent}%` }} /></i>
+        </div>
+      )}
+      <div className="vcp__stats">
+        <span><b>{copyJobs.length}</b><small>{t('To make')}</small></span>
+        <span><b>{videoCopies.length}</b><small>{t('Made')}</small></span>
+        <span><b>{gb(used)} GB</b><small>{t('Storage used (10 GB free)')}</small></span>
+      </div>
+      {!copyJobs.length ? (
+        <div className="mc-lock">
+          <span><Icon name="check" /></span>
+          <div>
+            <b>{t('Every student has their copies.')}</b>
+            <p>{t('When a student gets a course, their copy shows up here and is made by itself.')}</p>
+          </div>
+        </div>
+      ) : (
+        <ul className="vcp__list">
+          {failed.map((j) => line(j, { bad: true, text: `${t('Failed')}: ${copies.failed[j.id]}` }))}
+          {waiting.slice(0, 100).map((j) => line(j, { text: t(j.remake ? 'New details: made again' : copies.auto ? 'Waiting' : 'Paused') }))}
+          {waiting.length > 100 && <li><small>{t('and {n} more', { n: waiting.length - 100 })}</small></li>}
         </ul>
       )}
     </Panel>

@@ -217,7 +217,7 @@ export function CourseDrawer({ course }) {
     if (!ready || busy) return;
     const form = Object.fromEntries(new FormData(event.currentTarget));
     const fields = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()]));
-    setProgress({ compress: video ? 0 : null, thumb: thumb ? 0 : null, video: video ? 0 : null, protect: video ? 0 : null });
+    setProgress({ compress: null, thumb: thumb ? 0 : null, video: video ? 0 : null, protect: null });
     const ok = await saveCourse({
       id: course?.id,
       fields: { ...fields, duration },
@@ -339,6 +339,7 @@ export function VideoModal({ course }) {
   const keepPlayer = (el) => { if (el) player.current = el; };
   const lastSave = useRef(Date.now());
   const counted = useRef(false);
+  const retried = useRef(false);
 
   // The first time a student opens a video, Cloudinary makes their own copy with their details
   // burned in. Long videos take a while, so it asks again until it is ready.
@@ -370,12 +371,21 @@ export function VideoModal({ course }) {
           if (!live) return;
           if (!video) setState({ status: 'none' });
           else if (video.ready) {
-            setState({ status: 'ready', url: video.url, playlist: video.playlist });
-            try {
-              localStorage.setItem(remembered, JSON.stringify({ who, url: video.url, playlist: video.playlist }));
-            } catch {
-              // storage full or blocked: it is asked for again next time
+            setState({ status: 'ready', url: video.url, playlist: video.playlist, expires: video.expires });
+            // A link that expires (videos in R2) is asked for again every time.
+            if (!video.expires) {
+              try {
+                localStorage.setItem(remembered, JSON.stringify({ who, url: video.url, playlist: video.playlist }));
+              } catch {
+                // storage full or blocked: it is asked for again next time
+              }
             }
+          }
+          else if (video.waiting) {
+            // The admin's computer makes this student's copy (Admin -> Video copies): look again
+            // every minute while the window is open.
+            setState({ status: 'waiting' });
+            timer = setTimeout(ask, 60000);
           }
           else {
             // Short videos are ready in seconds, so ask often at first, then every 15 seconds.
@@ -432,8 +442,15 @@ export function VideoModal({ course }) {
 
   // A remembered link that no longer plays (video replaced, access changed): forget it, ask again.
   const onError = () => {
+    // A link to a video in R2 that stopped working (it expired after hours, say): ask again, once.
+    if (state.expires && !retried.current) {
+      retried.current = true;
+      setState({ status: 'loading' });
+      setRetry((n) => n + 1);
+      return;
+    }
     if (!state.saved) {
-      if (playlist) setState({ status: 'failed' });
+      if (playlist || state.expires) setState({ status: 'failed' });
       return;
     }
     localStorage.removeItem(remembered);
@@ -501,6 +518,7 @@ export function VideoModal({ course }) {
             {t({
               loading: 'Loading video...',
               preparing: 'Preparing your copy of the video. The first time can take a few minutes. Keep this window open.',
+              waiting: 'Your own copy of this video is being prepared. Please check back a little later.',
               none: 'No video uploaded yet.',
               locked: 'You do not have access to this video.',
               failed: 'The video could not be loaded. Please try again later.',

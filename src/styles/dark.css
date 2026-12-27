@@ -348,6 +348,37 @@
   border-radius: 12px;
   box-shadow: 0 8px 30px #0005;
 }
+:where([data-theme='dark']) .vcp__intro {
+  color: #a3c2bc;
+}
+:where([data-theme='dark']) .vcp__stats span {
+  border: 1px solid #24422d;
+  border-radius: 12px;
+}
+:where([data-theme='dark']) .vcp__stats small {
+  color: #a3c2bc;
+}
+:where([data-theme='dark']) .vcp__list li {
+  border-top: 1px solid #24422d;
+}
+:where([data-theme='dark']) .vcp__list small {
+  color: #a3c2bc;
+}
+:where([data-theme='dark']) .vcp__list .vcp__bad {
+  color: #c0392b;
+}
+:where([data-theme='dark']) :where([data-theme='dark']) .vcp__intro,
+:where([data-theme='dark']) :where([data-theme='dark']) .vcp__stats small,
+:where([data-theme='dark']) :where([data-theme='dark']) .vcp__list small {
+  color: #a3c2bc;
+}
+:where([data-theme='dark']) :where([data-theme='dark']) .vcp__stats span,
+:where([data-theme='dark']) :where([data-theme='dark']) .vcp__list li {
+  border-color: #24422d;
+}
+:where([data-theme='dark']) :where([data-theme='dark']) .vcp__list .vcp__bad {
+  color: #ff8a7a;
+}
 /* ---------- from polish.css ---------- */
 :where([data-theme='dark']) ::selection {
   background: #1db44a33;

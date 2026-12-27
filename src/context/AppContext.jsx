@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import Modal from '../components/Modal.jsx';
 import SetupScreen from '../components/SetupScreen.jsx';
 import * as api from '../lib/api.js';
+import { detailsOf } from '../lib/copies.js';
 import { missingSettings } from '../lib/firebase.js';
 import { useLang } from '../i18n/LangContext.jsx';
 
@@ -51,6 +52,9 @@ function Provider({ children }) {
   const [events, setEvents] = useState([]);
   const [messages, setMessages] = useState([]);
   const [dailyStats, setDailyStats] = useState([]);
+  // Admin: every course's video record and which student copies are made (Video copies page).
+  const [courseVideos, setCourseVideos] = useState([]);
+  const [videoCopies, setVideoCopies] = useState([]);
   // { content, side }: side=true opens it as a panel sliding in from the right.
   const [modal, setModal] = useState(null);
   const [toast, setToast] = useState(null);
@@ -104,6 +108,8 @@ function Provider({ children }) {
             api.watchAll('events', setEvents),
             api.watchAll('messages', setMessages),
             api.watchAll('dailyStats', setDailyStats),
+            api.watchAll('courseVideos', setCourseVideos),
+            api.watchAll('videoCopies', setVideoCopies),
           ]
         : [
             api.watchMine('requests', uid, setRequests),
@@ -112,9 +118,35 @@ function Provider({ children }) {
           ];
     return () => {
       stops.forEach((stop) => stop());
-      [setStudents, setRequests, setPayments, setEvents, setMessages, setDailyStats].forEach((set) => set([]));
+      [setStudents, setRequests, setPayments, setEvents, setMessages, setDailyStats, setCourseVideos, setVideoCopies].forEach((set) => set([]));
     };
   }, [uid, role]);
+
+  // Admin: the student copies still to make: every student with access to a course whose video
+  // is in R2, and no copy of that video with their details as they are now (a changed phone
+  // number, say, needs a new copy).
+  const copyJobs = useMemo(() => {
+    const videos = new Map(courseVideos.filter((v) => v.store === 'r2').map((v) => [v.id, v]));
+    const made = new Map(videoCopies.map((c) => [c.id, c]));
+    const list = [];
+    for (const s of students) {
+      for (const courseId of s.access ?? []) {
+        const video = videos.get(courseId);
+        if (!video) continue;
+        const id = `${courseId}_${s.id}`;
+        const details = detailsOf(s);
+        const copy = made.get(id);
+        if (copy && copy.media === video.media && copy.details === details) continue;
+        list.push({
+          id, course: courseId, student: s.id, media: video.media, details,
+          person: { name: s.name, phone: s.phone, email: s.email, address: s.address },
+          studentName: s.name, courseTitle: courses.find((c) => c.id === courseId)?.title ?? courseId,
+          remake: !!copy,
+        });
+      }
+    }
+    return list;
+  }, [students, courseVideos, videoCopies, courses]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -214,6 +246,7 @@ function Provider({ children }) {
       myRequests: student ? requests : [],
       myPayments: student ? newest(payments) : [],
       students, studentById, requests: newest(requests), payments: newest(payments), recent, inbox, pending, dailyStats,
+      courseVideos, videoCopies, copyJobs, saveCopy: api.saveCopy,
 
       // ---------- accounts ----------
       // register and login resolve to the error text, or '' when it worked.
@@ -279,7 +312,7 @@ function Provider({ children }) {
       openDrawer: (content) => setModal({ content, side: true }),
       closeModal, showToast,
     };
-  }, [authUser, profile, role, courses, coursesReady, categories, categoriesReady, students, requests, payments, events, messages, dailyStats, closeModal, t]);
+  }, [authUser, profile, role, courses, coursesReady, categories, categoriesReady, students, requests, payments, events, messages, dailyStats, courseVideos, videoCopies, copyJobs, closeModal, t]);
 
   return (
     <AppContext.Provider value={value}>

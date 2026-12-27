@@ -4,12 +4,14 @@ import Icon from '../../components/Icon.jsx';
 import { Avatar, Loading } from '../../components/dashboardParts.jsx';
 import { useApp } from '../../context/AppContext.jsx';
 import { useLang } from '../../i18n/LangContext.jsx';
+import { useCopyMaker } from '../../lib/copies.js';
 
 const nav = [
   { to: '/admin', icon: 'home', label: 'Dashboard' },
   { to: '/admin/courses', icon: 'book', label: 'Courses' },
   { to: '/admin/categories', icon: 'tag', label: 'Categories' },
   { to: '/admin/students', icon: 'users', label: 'Students' },
+  { to: '/admin/copies', icon: 'play', label: 'Video copies' },
   { to: '/admin/analytics', icon: 'chart', label: 'Analytics' },
   { to: '/admin/messages', icon: 'chat', label: 'Messages' },
   { to: '/admin/settings', icon: 'gear', label: 'Settings' },
@@ -18,7 +20,9 @@ const nav = [
 
 export default function AdminLayout() {
   const { t, lang } = useLang();
-  const { authReady, isAdmin, user, pending, logout } = useApp();
+  const { authReady, isAdmin, user, pending, logout, copyJobs, saveCopy } = useApp();
+  // Students' copies of the videos are made in this browser while the admin panel is open.
+  useCopyMaker(copyJobs, saveCopy);
   if (!authReady) return <Loading />;
   // Only accounts with role "admin" in Firestore get in.
   if (!isAdmin) return <Navigate to={user ? '/dashboard' : '/home'} replace />;
